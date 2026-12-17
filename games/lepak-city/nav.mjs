@@ -1,8 +1,13 @@
 // Walk along the in-game GPS arrows (read-only) by holding the touch joystick via CDP.
 // usage: node nav.mjs [stopDist=2.5] [timeoutSec=90] [run=0]
+import { joystickBounds, sleep } from './lib.mjs';
+
 const WS = process.env.LEPAK_WS;
 const stopDist = +(process.argv[2] || 2.5), timeout = +(process.argv[3] || 90) * 1000, RUN = process.argv[4] === '1';
 const TARGET = process.env.LEPAK_TARGET ? process.env.LEPAK_TARGET.split(',').map(Number) : null;
+const QUEST = process.env.LEPAK_QUEST_WALK;
+const PLAYER = process.env.LEPAK_PLAYER;
+const STOP_PROMPT = process.env.LEPAK_STOP_PROMPT;
 const ws = new WebSocket(WS);
 let id = 0; const pend = new Map();
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
@@ -17,6 +22,8 @@ const STATE = `(()=>{const {s,c}=window.__cap; let gm=null; s.children.forEach(o
  let pl=null,best=1e9; s.children.forEach(o=>{ const u=o.userData; if(u&&u.actor&&u.rig&&!u.pet&&o.visible){ const sc=aim(o); if(sc<best){best=sc;pl=o} }});
  const prev=window.__meObj; if(prev&&prev.parent===s&&prev.visible&&prev!==pl){ const ps=aim(prev); if(ps<0.6||ps<best+0.3) {pl=prev; best=ps;} }
  if(pl&&best<1.5) window.__meObj=pl; else pl=null;
+ const playerId=${JSON.stringify(PLAYER)};
+ if(playerId) pl=s.children.find(o=>o.uuid===playerId&&o.visible&&o.userData?.actor&&o.userData.rig&&!o.userData.pet)||null;
  /* P26: traffic threat. Vehicles = visible non-rig, non-pet actors (cars, motors). Velocity comes from the previous tick (window.__vp).
     If one will pass within 2 m of us in the next 1.6 s, return a dodge direction perpendicular to its path, away from it */
  let dodge=null; if(pl){ const now=performance.now(), vp=window.__vp||(window.__vp={}), nv={}; let worst=1e9;
@@ -28,8 +35,9 @@ const STATE = `(()=>{const {s,c}=window.__cap; let gm=null; s.children.forEach(o
    window.__vp=nv; }
  /* P27: HP probe: an unexplained −28 HP had no toast. Report each drop with what was near us */
  const hp=+((document.body.innerText.match(/HP\\n(\\d+)/)||[])[1]||0); let near=null; if(pl){ near=[]; s.children.forEach(o=>{ const u=o.userData; if(u&&u.actor&&o.visible&&o!==pl){ const d=Math.hypot(o.position.x-pl.position.x,o.position.z-pl.position.z); if(d<4) near.push((u.rig?'npc':u.pet?'pet':'veh'+o.children.length)+'@'+d.toFixed(1)); } }); }
- return {p:pl?[pl.position.x,pl.position.z]:null, yaw:Math.atan2(dir.x,dir.z), pts, dodge, hp, near};})()`;
-const CX = 83, CY = 316, R = 50;
+ const match=${JSON.stringify(STOP_PROMPT)};
+ const prompt=match&&[...document.querySelectorAll('.pk')].some(e=>e.offsetParent&&e.innerText.replace(/\\s+/g,' ').includes(match));
+ return {p:pl?[pl.position.x,pl.position.z]:null, yaw:Math.atan2(dir.x,dir.z), pts, dodge, hp, near, prompt, tracker:document.querySelector('#trkStep')?.innerText};})()`;
 // P22: CDP touch can silently stop reaching the page (after mixing adb taps with CDP touches): drive the stick with CDP mouse events.
 // The stick's pointerdown takes any pointer type; mouse pointerId is 1. Body keeps its 'touch' layout.
 let __lx = 0, __ly = 0;
@@ -38,55 +46,127 @@ const touch = async (type, x, y) => {
   if (type === 'touchMove') { __lx = x; __ly = y; return send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1 }); }
   return send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: __lx, y: __ly, button: 'left', buttons: 0, clickCount: 1 });
 };
+
+// Judge progress toward the point the stick is aiming for, even when that point
+// leads away from the final destination. Finish the detour before chasing GPS again.
+class WalkRecovery {
+  sample = null;
+  wall = null;
+  waypoints = [];
+
+  direction(position, target, now, log) {
+    const nearby = point => Math.hypot(point[0] - position[0], point[1] - position[1]);
+    if (this.waypoints.length && nearby(this.waypoints[0]) < 0.7) {
+      this.waypoints.shift();
+      this.sample = null;
+    }
+
+    const [x, z] = this.waypoints[0] ?? target;
+    const length = Math.hypot(x - position[0], z - position[1]) || 1;
+    const heading = [(x - position[0]) / length, (z - position[1]) / length];
+    const sample = this.sample;
+    if (!sample || heading[0] * sample.heading[0] + heading[1] * sample.heading[1] < 0.5) {
+      this.sample = { position, heading, time: now };
+      return heading;
+    }
+    if (now - sample.time < 1400) return heading;
+
+    const gained = (position[0] - sample.position[0]) * sample.heading[0]
+      + (position[1] - sample.position[1]) * sample.heading[1];
+    this.sample = { position, heading, time: now };
+    if (gained >= 0.6) return heading;
+
+    if (!this.wall || (!this.waypoints.length && nearby(this.wall.position) > 12)) {
+      this.wall = { position, heading, tries: 0 };
+    }
+    const offset = [4.5, -4.5, 7, -7][this.wall.tries++];
+    const where = position.map(value => value.toFixed(1)).join(',');
+    if (offset === undefined) { log.push(`stuck at ${where}`); return null; }
+
+    const [px, pz] = this.wall.position;
+    const [dx, dz] = this.wall.heading;
+    const retreat = [px - 2 * dx, pz - 2 * dz];
+    const side = [retreat[0] - offset * dz, retreat[1] + offset * dx];
+    const clear = [side[0] + 9 * dx, side[1] + 9 * dz];
+    this.waypoints = [retreat, side, clear];
+    this.sample = null;
+    log.push(`detour ${offset > 0 ? 'left' : 'right'} at ${where}`);
+    return this.direction(position, target, now, log);
+  }
+}
+
 ws.onopen = async () => {
-  const t0 = Date.now(); let down = false, last = null, stuck = 0, unstick = 0, log = [], gpsGone = 0, lastEnd = null, hist = [], lastUnstick = 0, lastHp = 0;
+  const t0 = Date.now(); let down = false, log = [], gpsGone = 0, lastEnd = null, lastHp = 0;
+  const recovery = new WalkRecovery();
+  let playerMisses = 0;
+  let sprinting = false;
   try {
+    // P31: browser chrome and fullscreen change the joystick's position.
+    const stick = await evalv(joystickBounds);
+    if (!stick) { log.push('no visible joystick'); return; }
+    const [CX, CY, R] = stick;
     while (Date.now() - t0 < timeout) {
       const st = await evalv(STATE);
-      if (!st || !st.p) { log.push('no state'); break; }
+      if (st?.prompt) { log.push(`interaction available: ${STOP_PROMPT}`); break; }
+      if (!st?.p) {
+        if (down) { await touch('touchEnd'); down = false; }
+        recovery.sample = null;
+        if (++playerMisses >= 5) { log.push('no state'); break; }
+        await sleep(200); continue;
+      }
+      playerMisses = 0;
+      if (QUEST && st.tracker !== QUEST) { log.push('quest advanced'); break; }
       const [px, pz] = st.p; let pts = st.pts;
       if (st.hp && lastHp && st.hp < lastHp) log.push(`hp -${lastHp - st.hp} at ${px.toFixed(1)},${pz.toFixed(1)} near ${st.near.join(' ')}`);
       if (st.hp) lastHp = st.hp;
       // P14: a quest target in another district gives no arrows at all → walk straight to a known point (LEPAK_TARGET="x,z")
       // P16: an explicit target always wins over the quest GPS (indoors the GPS leads back out of the door)
       if (TARGET) pts = [TARGET];
-      if (!pts.length) {   // P14: 0 arrows is only 'arrived' if we were near the last route end; else the route is being rebuilt
-        const near = lastEnd && Math.hypot(lastEnd[0] - (st.p[0]), lastEnd[1] - (st.p[1])) < 10;
-        if (near || ++gpsGone > 8) { log.push(near ? 'arrived (gps cleared)' : 'gps lost'); break; }
-        await sleep(400); continue;
+      if (!pts.length) {   // P14/P30: the game can clear arrows well outside the interaction radius.
+        const remaining = lastEnd ? Math.hypot(lastEnd[0] - px, lastEnd[1] - pz) : Infinity;
+        if (remaining < stopDist) { log.push('arrived (gps cleared)'); break; }
+        if (QUEST && remaining < 10) {
+          pts = [lastEnd];
+          if (!log.includes('approaching last quest arrow')) log.push('approaching last quest arrow');
+        } else {
+          if (down) { await touch('touchEnd'); down = false; }
+          recovery.sample = null;
+          if (++gpsGone > 8) { log.push('gps lost'); break; }
+          await sleep(400); continue;
+        }
       }
       gpsGone = 0; lastEnd = pts[pts.length - 1];
       const end = pts[pts.length - 1]; const dEnd = Math.hypot(end[0] - px, end[1] - pz);
       if (dEnd < stopDist) { log.push('arrived ' + dEnd.toFixed(1)); break; }
+      const shouldSprint = RUN && dEnd > 10;
+      if (shouldSprint !== sprinting) {
+        await send('Input.dispatchKeyEvent', {
+          type: shouldSprint ? 'rawKeyDown' : 'keyUp', key: 'Shift', code: 'ShiftLeft',
+          windowsVirtualKeyCode: 16, modifiers: shouldSprint ? 8 : 0,
+        });
+        sprinting = shouldSprint;
+      }
       // nearest arrow, then aim a couple ahead
       let ni = 0, nd = 1e9; pts.forEach((q, i) => { const d = Math.hypot(q[0] - px, q[1] - pz); if (d < nd) { nd = d; ni = i; } });
       let ti = ni; while (ti < pts.length - 1 && Math.hypot(pts[ti][0] - px, pts[ti][1] - pz) < 3) ti++;
-      const tx = pts[ti][0] - px, tz = pts[ti][1] - pz, L = Math.hypot(tx, tz) || 1;
-      let dx = tx / L, dz = tz / L; const y = st.yaw;
-      if (st.dodge) { dx = st.dodge[0]; dz = st.dodge[1]; if (!log.includes('dodged')) log.push('dodged'); hist = []; }   // P26: step out of a vehicle's path first
+      if (st.dodge) {
+        recovery.sample = null;
+        if (!log.includes('dodged')) log.push('dodged');
+      }
+      const direction = st.dodge ?? recovery.direction(st.p, pts[ti], Date.now(), log);
+      if (!direction) break;
+      const [dx, dz] = direction, y = st.yaw;
       const fwd = dx * Math.sin(y) + dz * Math.cos(y);
       const right = dx * -Math.cos(y) + dz * Math.sin(y);
       const sx = CX + right * R, sy = CY - fwd * R;
       if (!down) { await touch('touchStart', CX, CY); down = true; }
       await touch('touchMove', sx, sy);
-      if (last && Math.hypot(px - last[0], pz - last[1]) < 0.05) stuck++; else stuck = 0;
-      // P15: sliding along a wall is not progress → also stuck if dEnd shrank < 1 m in the last 5 s
-      hist.push([Date.now(), dEnd]); while (hist.length && Date.now() - hist[0][0] > 5000) hist.shift();
-      const slide = Date.now() - t0 > 5000 && hist.length > 5 && hist[0][1] - dEnd < 1 && Date.now() - lastUnstick > 5000;
-      if (stuck > 6 || slide) {
-        lastUnstick = Date.now(); hist = [];
-        unstick++; if (unstick > 8) { log.push('stuck at ' + px.toFixed(1) + ',' + pz.toFixed(1)); break; }
-        const side = unstick % 2 ? 1 : -1;   // alternate sidestep left/right, then back off a little
-        await touch('touchMove', CX + side * fwd * R - right * R * 0.3 * side, CY + side * right * R + fwd * R * 0.3);
-        await new Promise(r => setTimeout(r, 700 + unstick * 150));
-        stuck = 0; last = null; continue;
-      }
-      if (process.env.LEPAK_DEBUG) console.error(JSON.stringify({p:[+px.toFixed(2),+pz.toFixed(2)],yaw:+y.toFixed(2),fwd:+fwd.toFixed(2),right:+right.toFixed(2),stuck,dEnd:+dEnd.toFixed(1)}));
-      last = [px, pz];
-      await new Promise(r => setTimeout(r, 120));
+      if (process.env.LEPAK_DEBUG) console.error(JSON.stringify({p:[+px.toFixed(2),+pz.toFixed(2)],yaw:+y.toFixed(2),fwd:+fwd.toFixed(2),right:+right.toFixed(2),dEnd:+dEnd.toFixed(1)}));
+      await sleep(120);
     }
   } finally {
     if (down) await touch('touchEnd');
+    if (sprinting) await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16 });
     const st = await evalv(STATE);
     console.log(JSON.stringify({ log, lastEnd: lastEnd && lastEnd.map(v => +v.toFixed(1)), p: st?.p?.map(v => +v.toFixed(1)), gpsLeft: st?.pts?.length, end: st?.pts?.slice(-1)[0]?.map(v => +v.toFixed(1)), secs: ((Date.now() - t0) / 1000).toFixed(0) }));
     ws.close();

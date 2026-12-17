@@ -59,8 +59,13 @@ for (let j = 0; j < JOBS; j++) {
   const jobs = (await openRider()).map(t => ({ t, km: +(t.match(/([\d.]+) km/) || [])[1], rm: +(t.match(/pays RM ([\d.]+)/) || [])[1] })).filter(x => x.km <= MAXKM).sort((a, b) => a.km - b.km);
   if (!jobs.length) { console.log('no job within', MAXKM, 'km'); await closePhone(); break; }
   const job = jobs[0];
+  const toastCount = (await toasts(c)).length;
   await tap(c, job.t.slice(0, 30)); await sleep(1200);
   await closePhone();
+  if ((await toasts(c, toastCount)).some(([, message]) => message.includes('Get on your own motor or car'))) {
+    console.log('The accepted job requires an owned vehicle. Walk-only navigation stopped; the job is still active.');
+    break;
+  }
   const t0 = Date.now(); let done = false, legs = [];
   for (let leg = 0; leg < 16 && !done; leg++) {
     const r = await nav(2, 120);

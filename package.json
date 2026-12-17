@@ -4,9 +4,13 @@
   "private": true,
   "description": "AI-written scripts for game automation experiments, starting with Lepak City",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node run.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "summary": "node games/lepak-city/summary.mjs",
+    "pitfalls": "node games/lepak-city/pitfalls-audit.mjs"
   }
 }

@@ -6,7 +6,7 @@
 //   node run.mjs walk [stopDist] [timeoutSec]      (turns quest GPS on first)
 //   node run.mjs drive [stopDist] [timeoutSec] [maxThrottle]
 //   node run.mjs toasts [n]
-import { connect, status, diff, toasts, tap, gpsOn, press } from './lib.mjs';
+import { connect, wakePhone, status, diff, toasts, tap, gpsOn, press } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,15 +17,16 @@ const [cmd, ...args] = process.argv.slice(2);
 if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') {
   console.log(`Lepak City experiment
 Usage: node run.mjs lepak-city <command> [args]
-Commands: status, toasts [n], tap <text> [exact], gps, key <key>,
+Commands: status, toasts [n], tap <text> [exact], gps, key <key>, wake,
           walk [stopDist] [timeoutSec], drive [stopDist] [timeoutSec] [maxThrottle]
 Device setup and advanced scripts: games/lepak-city/README.md`);
   process.exit(0);
 }
-if (!['status', 'toasts', 'tap', 'gps', 'key', 'walk', 'drive'].includes(cmd)) {
+if (!['status', 'toasts', 'tap', 'gps', 'key', 'walk', 'drive', 'wake'].includes(cmd)) {
   console.error(`Unknown Lepak City command: ${cmd}. Use --help.`);
   process.exit(1);
 }
+if (cmd === 'wake') { console.log(await wakePhone()); process.exit(0); }   // P29
 const c = await connect();
 const nT = (await toasts(c)).length;
 const before = await status(c);
@@ -43,7 +44,12 @@ try {
     if (n <= 0 && !process.env.LEPAK_TARGET) result = 'no GPS route (already there, or quest has no target)';
     else {
       const ws = (await (await fetch('http://localhost:9333/json')).json()).find(p => /mylepakcity/.test(p.url)).webSocketDebuggerUrl;
-      result = execFileSync('node', [join(here, cmd === 'walk' ? 'nav.mjs' : 'drive.mjs'), ...args], { encoding: 'utf8', env: { ...process.env, LEPAK_WS: ws }, timeout: 300000 }).trim();
+      const questWalk = cmd === 'walk' && !process.env.LEPAK_KEEPGPS && !process.env.LEPAK_TARGET;
+      result = execFileSync('node', [join(here, cmd === 'walk' ? 'nav.mjs' : 'drive.mjs'), ...args], {
+        encoding: 'utf8',
+        env: { ...process.env, LEPAK_WS: ws, LEPAK_QUEST_WALK: questWalk ? before.tracker : '' },
+        timeout: 300000,
+      }).trim();
     }
   } else result = `unknown command ${cmd}`;
 } finally {

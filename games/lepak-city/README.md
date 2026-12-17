@@ -10,6 +10,8 @@ Run the commands below from the repository root.
 2. Open the game in Chrome on the phone.
 3. Run `node run.mjs lepak-city status`. It sets up the adb forward on port 9333 automatically.
 
+If the phone sleeps, the adapter wakes it, taps through the welcome screen and joins a room with Quick join. It never types a PIN: unlock a secure lock screen yourself.
+
 ## Commands
 
 | Command | What it does |
@@ -19,6 +21,7 @@ Run the commands below from the repository root.
 | `node run.mjs lepak-city drive [stop] [secs] [thr]` | Turns the quest GPS on and drives the route (you must already be in your car) |
 | `node run.mjs lepak-city tap "<text>" [exact]` | Taps a visible button with a real adb tap |
 | `node run.mjs lepak-city toasts [n]` | Shows the last in-game messages |
+| `node run.mjs lepak-city wake` | Wakes the phone, brings Chrome and the game forward (see P29) |
 
 Every call appends a record to `runlog.jsonl`. If a call prints `⚠ INCIDENT`, follow the process in [PITFALLS.md](PITFALLS.md).
 
@@ -29,8 +32,14 @@ Every call appends a record to `runlog.jsonl`. If a call prints `⚠ INCIDENT`, 
 - `LEPAK_WIFI`: optional `<phone-ip>:5555` fallback, after you set up wireless ADB. No device address is built in.
 - `LEPAK_KEEPGPS`: keep the current delivery route instead of selecting the quest route.
 - `LEPAK_TARGET`: optional game-world `x,z` navigation target.
+- `LEPAK_NO_WAKE`: set to `1` to stop the adapter waking the phone and tapping through the welcome screen.
 
 `runlog.jsonl` is written beside the adapter scripts and is ignored by Git.
+
+## Experiment tools
+
+- `npm run summary [runlog.jsonl]`: incidents, HP loss and money per day. Incident detection only exists in later runlog records, so compare days after it was added.
+- `npm run pitfalls`: lists how each pitfall is enforced and which rules still live only in text. `npm test` fails if an entry has no `Enforced by:` tag.
 
 ## Advanced experiments
 
