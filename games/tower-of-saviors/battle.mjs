@@ -1,0 +1,256 @@
+// Battle loop: read the board, solve, drag, wait until the board settles, log one record per turn.
+// Runs inside one process with one scrcpy session, so the agent is only called when a rule needs a human
+// (start/end cells, shape outline, unknown shield) or the board disappears (battle over, popup). See PITFALLS P15.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { pixel, savePng, colorDist, meanColor, dhash } from './screen.mjs';
+import { mergeRules, parseRules } from './rules.mjs';
+import { readBoard, toHsv, GEOM } from './snap.mjs';
+import { shapeCells } from './shape.mjs';
+import { parseBoard, solve, applyPath, evaluate, cellCenter, findCombos } from './solve.mjs';
+
+// Geometry on the 1080x2340 MI 9, measured on saved battle frames (2026-12-17).
+export const ENEMY_BAND = [850, 912];             // rows that hold the enemy HP bars (y ≈ 864 and 898)
+export const HEART = [40, 1190, 40, 35];           // heart icon left of the team HP bar
+export const HEART_RGB = [170, 107, 87];        // mean colour of HEART on every battle frame, panels open or not
+
+
+// A real bar is one strongly saturated colour (sparkles over it keep the hue but pale it, P15), and the pixel left
+// of it is not that colour (frame or ornament). Skill effects and enemy art crossing the band fail one of these
+// (checked on 17 saved frames and one live frame, 2026-12-17).
+const hueGap = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+function isBar(f, x0, len, y) {
+  if (x0 < 3) return false;
+  const hs = Array.from({ length: 9 }, (_, k) => toHsv(pixel(f, x0 + Math.floor(len * (k + 1) / 10), y)));
+  const flat = hs.filter(h => h.s >= 0.6);
+  if (flat.length < 6) return false;
+  const v = flat.map(h => h.v).sort((p, q) => p - q), med = v[v.length >> 1];
+  if (flat.filter(h => Math.abs(h.v - med) <= 0.1 && hueGap(h.h, flat[0].h) <= 8).length < 6) return false;
+  const left = toHsv(pixel(f, x0 - 3, y));
+  return !(left.s > 0.45 && hueGap(left.h, flat[0].h) <= 15);
+}
+
+// Enemy HP bars: thin saturated runs inside ENEMY_BAND. Returns the filled pixels and one entry per bar.
+// A bar empties from the right, so x0 stays put while len shrinks; x0 identifies the enemy slot.
+export function enemyHp(f, band = ENEMY_BAND) {
+  const runs = [];
+  for (let y = band[0]; y <= band[1]; y += 2) {
+    let x = 0;
+    while (x < f.w) {
+      const h0 = toHsv(pixel(f, x, y));
+      if (!(h0.s > 0.45 && h0.v > 0.5)) { x++; continue; }
+      let x1 = x + 1;
+      for (; x1 < f.w; x1++) { const h = toHsv(pixel(f, x1, y)); if (!(h.s > 0.25 && h.v > 0.45 && hueGap(h.h, h0.h) <= 15)) break; }
+      const run = x1 - x;
+      if (run >= 40 && isBar(f, x, run, y) ) runs.push({ y, x0: x, len: run });
+      x = x1;
+    }
+  }
+  const bars = [];
+  for (const r of runs) {
+    const b = bars.find(b => Math.abs(b.x0 - r.x0) <= 12 && Math.abs(b.y - r.y) <= 8);
+    if (b) { b.len = Math.max(b.len, r.len); b.y = r.y; b.rows++; } else bars.push({ ...r, rows: 1 });
+  }
+  // A bar is 8–10 px tall: 3–6 sampled rows. Effect streaks are thinner, same-colour art is taller.
+  for (let i = bars.length - 1; i >= 0; i--) if (bars[i].rows < 3 || bars[i].rows > 6) bars.splice(i, 1);
+  bars.sort((a, b) => a.x0 - b.x0 || a.y - b.y);
+  return { px: bars.reduce((n, b) => n + b.len, 0), bars: bars.map(({ x0, y, len }) => ({ x0, y, len })) };
+}
+
+// Slots: distinct x0 values (two stacked bars of one enemy share x0).
+export const slotsOf = hp => [...new Set(hp.bars.map(b => Math.round(b.x0 / 20) * 20))];
+
+// Team HP as a bar fraction (0..1). The "cur/max" text is pink with a dark outline and tesseract cannot read it
+// (P15), so measure the fill: red→pink→magenta from x=100, dark when empty. Gaps up to 12 px (letter outlines)
+// are bridged; the text sits over x≈700–1000, so values above ~0.65 are approximate. Null when the bar is covered.
+export const TEAM_BAR = { x0: 100, x1: 1030, y: 1214 };
+export function teamHp(f, bar = TEAM_BAR) {
+  const on = x => { const p = pixel(f, x, bar.y); const { s, v } = toHsv(p); return p[0] > 180 && s > 0.25 && v > 0.6; };
+  if (!on(bar.x0 + 20) && !on(bar.x0 + 40)) return pixel(f, bar.x0 + 30, bar.y).every(c => c < 40) ? 0 : null;
+  let end = bar.x0, gap = 0;
+  for (let x = bar.x0; x <= bar.x1; x++) { if (on(x)) { end = x; gap = 0; } else if (++gap > 12) break; }
+  return Math.round(100 * (end - bar.x0) / (bar.x1 - bar.x0)) / 100;
+}
+
+// Battle screen: the heart icon is there and all 30 cells read as orbs.
+// Up to 6 unreadable orbs (a pale glowing heart, or a column hidden by fog, read as grey) still count as a board: the solver
+// never starts on or moves through a '?' cell.
+export const MAX_UNKNOWN = 6;   // a fog/cloud effect hides a whole column (5 cells, live 2026-12-17)
+export const readable = b => (b.match(/\?/g) ?? []).length <= MAX_UNKNOWN;
+export const isBattleFrame = (f, board = readBoard(f)) => readable(board) && colorDist(meanColor(f, HEART), HEART_RGB) <= 60;   // the heart pulses: 27 away on one frame, more on another
+
+// Wait until the board has settled: two polls in a row with the same readable board and the same enemy bars.
+// Enemy bars should be present (a wave intro draws them late); after `quietPolls` identical boards without bars,
+// accept anyway, so an enemy whose bar does not read never stalls the loop.
+export async function waitSettled({ capture, read = readBoard, hp = enemyHp, intervalMs = 350, timeoutMs = 15000, quietPolls = 5, boardPolls = 3, now = Date.now, sleep }) {
+  const t0 = now();
+  let prev = null, same = 0, boardSame = 0, polls = 0;
+  for (;;) {
+    const f = capture(); polls++;
+    const board = read(f);
+    const e = !readable(board) ? null : hp(f);
+    // boardSame: the board alone held still. Bar readings can jitter (sparkles, bright scenes), and waiting for them
+    // too ran into the 15 s timeout on 7 of 43 live turns (P17).
+    boardSame = e && prev && prev.board === board ? boardSame + 1 : 0;
+    if (e && prev && prev.board === board && Math.abs(prev.e.px - e.px) <= 4) same++; else same = 0;
+    if (e && ((same >= 1 && e.px > 0) || same >= quietPolls || boardSame >= boardPolls)) return { f, board, enemy: e, polls, ms: now() - t0 };
+    prev = e ? { board, e } : null;
+    if (now() - t0 > timeoutMs) return { f, board: null, enemy: e, polls, ms: now() - t0 };
+    await sleep(intervalMs);
+  }
+}
+
+// What an enemy looks like at wave start: the scene around its bar (art and background, above the HP bars and the
+// board), as a difference hash. Used as the key of the enemy rule library.
+export const sceneHash = (f, cx) => dhash(f, [Math.max(0, Math.min(f.w - 400, cx - 200)), 430, 400, 420]);
+
+// Wave tracking: a new wave when a bar appears in a slot that was empty, or total HP jumps up.
+// Enemies dying only remove slots, so they never count as a new wave.
+export function waveChanged(before, after) {
+  if (!before) return false;
+  const old = new Set(slotsOf(before));
+  if (slotsOf(after).some(s => !old.has(s))) return true;
+  return after.px > before.px * 1.15 + 10;
+}
+// A turn did nothing to the enemies (shield rule, wrong colour): no bar lost more than a few pixels.
+export const noDamage = (before, after) => !!(before?.px && after) && !waveChanged(before, after) && before.px - after.px <= 6;   // px 0: bars unreadable, not evidence
+
+// Long-press points for the rule panels: the middle of each bar at wave start (bars are full then).
+export const enemyCenters = hp => {
+  const bySlot = new Map();
+  for (const b of hp.bars) { const k = Math.round(b.x0 / 20); if (!bySlot.has(k) || bySlot.get(k).len < b.len) bySlot.set(k, b); }
+  return [...bySlot.values()].map(b => Math.round(b.x0 + b.len / 2));
+};
+
+// Rules for a wave straight from the stage info (pause menu): no long-press, no focus change (P21).
+export const stageRules = (stage, wave) => {
+  const w = stage?.waves?.[wave - 1];
+  return w?.enemies?.length ? mergeRules(w.enemies.map(e => e.rules)) : null;
+};
+
+const NEEDS_HUMAN = r => r.startEnd ? 'start/end cells' : r.unknown.length ? `unknown rule: ${r.unknown[0]}` : null;
+const compact = r => r && Object.fromEntries(Object.entries(r).filter(([, v]) => (Array.isArray(v) ? v.length : v)));
+
+// One battle. deps: { capture, touch, readRules, satisfied, buildBonus, log, sleep, shotDir }; read/hp/team/now are test seams.
+// Returns { stop, turns, wave } when the board is gone (battle over or a popup) or a turn needs a human.
+export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, force = false, maxSteps = 30, diagonal = false, runId = Date.now().toString(36) } = {}) {
+  const { capture, touch, log, sleep } = deps;
+  const settle = () => waitSettled({ capture, sleep, read: deps.read, hp: deps.hp, now: deps.now });   // read/hp/now: test seams
+  const team = deps.team ?? teamHp;
+  const shotDir = deps.shotDir && join(deps.shotDir, runId);
+  if (shotDir) mkdirSync(shotDir, { recursive: true });
+  let s = await settle();
+  if (!s.board) return { stop: 'no battle board', turns: 0, wave: 0 };
+  let reshuffles = 0, wave = 1, rules = null, waveStart = s.enemy, stuck = 0, rulesReadAt = -1;
+  // Whole-stage rules once per fight (cached by stage title), so no wave needs a long-press (P21).
+  if (useRules && deps.loadStage && deps.stage === undefined) {
+    try { deps.stage = await deps.loadStage(); } catch (e) { deps.stage = null; log({ cmd: 'battle', runId, event: 'stage info failed', error: String(e.message ?? e).slice(0, 200) }); }
+    if (deps.stage) { wave = deps.stage.current ?? 1; log({ cmd: 'battle', runId, event: 'stage info', title: deps.stage.title, cached: deps.stage.cached, ms: deps.stage.ms, waves: deps.stage.waves.map(w => w.enemies.map(e => ({ hp: e.hp, atk: e.attack, def: e.defense, summary: e.summary }))) }); }
+    s = await settle();
+    if (!s.board) return { stop: 'board gone after reading stage info', turns: 0, wave };
+    waveStart = s.enemy;
+  }
+  for (let turn = 1; turn <= maxTurns; turn++) {
+    const t0 = Date.now(), times = { settleMs: s.ms };
+    let before = s.enemy;
+    const teamPct = team(s.f);
+    times.hpMs = Date.now() - t0;
+
+    // Rules: once per wave, again after 2 turns without damage (P11).
+    if (useRules && (!rules || (stuck >= 2 && rulesReadAt < turn - 2))) {
+      const t = Date.now();
+      const fromStage = !rules ? stageRules(deps.stage, wave) : null;
+      if (fromStage) { rules = fromStage; times.rulesSource = 'stage'; times.rulesMs = 0; rulesReadAt = turn; }
+      else {
+      // Library first: enemies seen before need no long-press. A re-read after no damage ignores it (P11).
+      if (!rules && !enemyCenters(waveStart).length) waveStart = s.enemy;
+      const centers = enemyCenters(waveStart), db = deps.db, bypass = stuck >= 2;
+      const hashes = db ? centers.map(cx => (deps.sceneHash ?? sceneHash)(s.f, cx)) : [];
+      const hits = db && !bypass ? hashes.map(h => db.lookup(h)) : centers.map(() => null);
+      const cached = hits.filter(Boolean), missX = centers.filter((_, i) => !hits[i]);
+      let rr;
+      if (db && centers.length && !missX.length) { cached.forEach(e => db.hit(e)); rr = { rules: mergeRules(cached.map(e => e.rules)), unread: false, ms: 0, presses: 0, source: 'cache' }; }
+      else {
+        rr = await deps.readRules(missX.length ? missX : centers);
+        rr.source = cached.length ? 'mixed' : 'panel';
+        if (cached.length) { cached.forEach(e => db.hit(e)); rr.rules = mergeRules([...cached.map(e => e.rules), rr.rules]); }
+        if (db && !rr.unread) for (const rd of rr.reads ?? []) { const i = centers.indexOf(rd.x); if (i >= 0 && rd.text != null) db.store({ hash: hashes[i], text: rd.text, rules: parseRules(rd.text) }); }
+      }
+      rules = rr.rules; times.rulesUnread = !!rr.unread; times.rulesReadMs = rr.ms ?? null; times.rulesPresses = rr.presses ?? null; times.rulesSource = rr.source; times.focusCleared = rr.focus ? rr.focus.cleared : null;
+      rulesReadAt = turn;
+      // Panels closed and nothing moved: one frame is enough. A full settle only when that frame does not read.
+      const f2 = capture(), b2 = (deps.read ?? readBoard)(f2);
+      s = readable(b2) ? { f: f2, board: b2, enemy: (deps.hp ?? enemyHp)(f2), polls: 1, ms: 0 } : await settle();
+      times.rulesMs = Date.now() - t;
+      if (!s.board) return { stop: 'board gone after reading rules', turns: turn - 1, wave };
+      before = s.enemy;
+      }
+      const why = NEEDS_HUMAN(rules);
+      if (why) {
+        log({ cmd: 'battle', runId, wave, turn, board: s.board, rules: compact(rules), stop: `needs a human: ${why}` });
+        return { stop: `needs a human: ${why}`, turns: turn - 1, wave, rules };
+      }
+    }
+
+    let t = Date.now();
+    const board = parseBoard(s.board);
+    const bonusFn = rules ? deps.buildBonus(rules, s.board) : null;
+    // Shape shield: the outline changes every turn, so read it from this frame (P19).
+    const shape = rules?.shape ? (deps.shapeCells ?? shapeCells)(s.f) : null;
+    if (rules?.shape && !shape) {
+      log({ cmd: 'battle', runId, wave, turn, board: s.board, rules: compact(rules), stop: 'needs a human: shape outline not found' });
+      return { stop: 'needs a human: shape outline not found', turns: turn - 1, wave, rules };
+    }
+    const r = solve(board, { maxSteps, diagonal, bonusFn, beam: bonusFn || shape ? 2500 : 600, ...(shape ? { shape, shapeFixed: true } : {}) });
+    let ok = true;
+    if (rules) {
+      const nb = applyPath(board, r.path), tot = {};
+      for (const c of s.board) tot[c] = (tot[c] ?? 0) + 1;
+      ok = deps.satisfied(rules, nb, evaluate(nb), tot);
+    }
+    let reshuffle = false;
+    if (!ok && force) {
+      // No move can satisfy the rules this turn (e.g. fewer than 5 orbs of the shield colour). Reshuffle: most
+      // combos, but keep the shield colour on the board so skyfall can top it up.
+      const keep = rules.plusColor ?? null;
+      const resolve = solve(board, { maxSteps, diagonal, beam: 600, bonusFn: keep ? nb => -findCombos(nb).flat().filter(i => nb[i] === keep).length * 1e5 : null });
+      Object.assign(r, resolve); reshuffle = true;
+    }
+    times.solveMs = Date.now() - t;
+    if (!ok && !force) {
+      log({ cmd: 'battle', runId, wave, turn, board: s.board, rules: compact(rules), predicted: { combos: r.combos, firstWave: r.firstWave }, stop: 'no path satisfies the rules' });
+      return { stop: 'no path satisfies the rules (rerun with force to reshuffle)', turns: turn - 1, wave, rules };
+    }
+
+    t = Date.now();
+    const out = await touch.drag(r.path.map(p => cellCenter(p, GEOM)), { stepMs: 9 });
+    times.dragMs = Date.now() - t;
+
+    const shot = shotDir ? savePng(s.f, join(shotDir, `w${wave}-t${turn}.png`), null, 4) : null;
+    const prevBoard = s.board;
+    s = await settle();
+    times.waitMs = s.ms;
+    const after = s.enemy;
+    const newWave = s.board && waveChanged(before, after);
+    reshuffles = reshuffle ? reshuffles + 1 : 0;
+    stuck = !s.board || newWave ? 0 : reshuffle ? stuck : noDamage(before, after) ? stuck + 1 : 0;   // a reshuffle is expected to do nothing
+    log({
+      cmd: 'battle', runId, wave, turn, board: prevBoard, path: r.path,
+      rules: compact(rules), shape, satisfied: ok, reshuffle,
+      predicted: { combos: r.combos, firstWave: r.firstWave, steps: r.steps, residual: evaluate(applyPath(board, r.path)).board.join('') },
+      afterBoard: s.board || null,   // post-skyfall board: surviving orbs vs predicted.residual measures solver accuracy, new orbs measure skyfall
+      enemy: { before: before.px, after: s.board ? after.px : null, bars: before.bars.length, dmgPct: s.board && !newWave && before.px ? Math.round(100 * (before.px - after.px) / before.px) : null },
+      teamPct, stuck, reshuffles, shot, samples: out.samples,
+      ms: { ...times, totalMs: Date.now() - t0 },
+    });
+    if (!s.board) return { stop: 'board gone (battle over or popup)', turns: turn, wave };
+    // Enemy bars gone after damage: the wave was cleared; the next wave's rules are unknown (P19).
+    const cleared = s.board && before.px > 0 && after.px === 0;
+    if (cleared && !newWave) { wave++; rules = null; waveStart = after; stuck = 0; rulesReadAt = -1; }
+    if (newWave) { wave++; rules = null; waveStart = after; stuck = 0; rulesReadAt = -1; }
+    if (!useRules && stuck >= 2) return { stop: 'no damage for 2 turns; read the enemy rules', turns: turn, wave };
+    if (reshuffles >= 8) return { stop: 'reshuffled 8 times and the shield rule is still not reachable; needs a human', turns: turn, wave, rules };
+    if (stuck >= 4) return { stop: 'no damage for 4 turns even with the rules re-read; needs a human', turns: turn, wave, rules };
+  }
+  return { stop: 'max turns', turns: maxTurns, wave };
+}

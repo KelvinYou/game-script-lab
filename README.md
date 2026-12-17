@@ -1,18 +1,27 @@
 # Game Script Lab
 
-AI-written scripts for game automation experiments. Give an AI coding assistant
-a gameplay task, build a script, run it against the game, inspect the result,
-and turn failures into the next revision.
+![Game Script Lab](docs/images/hero.png)
 
-Lepak City is the first experiment. The project is organised so future games can
-have their own scripts, device setup, observations and failure records.
+**Let an AI coding assistant write a game-playing script, run it, read what went
+wrong, and write the next revision.** Each game keeps its own scripts, device
+setup, observations and failure records.
+
+## Experiments
+
+| | Game | Observation | Input | Phone needed | Status |
+|---|---|---|---|---|---|
+| <img src="docs/images/g2048.png" width="200"> | [2048](games/2048/README.md) | DOM | keyboard events | No | Expectimax reaches 2048 on 10/10 seeds, 0 incidents |
+| <img src="docs/images/lepak.png" width="200"> | [Lepak City](games/lepak-city/README.md) | browser page + scene (CDP) | CDP / ADB | Yes | Playable; [pitfall history](games/lepak-city/PITFALLS.md) |
+| <img src="docs/images/tos.png" width="110"> | [Tower of Saviors](games/tower-of-saviors/README.md) | pixels only (`adb screencap`) | scrcpy drag | Yes | Orb solver works; board recognition pending |
+
+2048 and Tower of Saviors images are real captures from the experiments. The Lepak City image and the banner are AI-generated illustrations, not screenshots.
 
 ## Current scope
 
-The repository contains a small game-selecting CLI and one working experimental
-adapter. The AI is the coding assistant used to write and improve scripts;
-there is no bundled model API, automatic script generator or universal game
-player. Other games and device types have not been implemented or validated.
+A small game-selecting CLI plus three game-specific adapters. The AI is the
+coding assistant that writes and improves the scripts; there is no bundled model
+API, automatic script generator or universal game player. Other games and device
+types have not been implemented or validated.
 
 ## Quick start
 
@@ -24,11 +33,17 @@ git clone https://github.com/KelvinYou/game-script-lab.git
 cd game-script-lab
 node run.mjs --help
 node run.mjs list
-node run.mjs lepak-city --help
 npm test
 ```
 
-Help, list and the tests run without a phone. To play Lepak City, install Android
+2048 needs no phone, only Node and a Chromium:
+
+```bash
+node run.mjs 2048 play --seed 1          # one game, expectimax
+node run.mjs 2048 eval --seeds 1-10      # compare random / corner / expectimax
+```
+
+Help, list, tests and 2048 run without a phone. To play Lepak City, install Android
 Platform Tools (`adb`), connect your Android device and open the game in Chrome.
 Follow the [adapter setup](games/lepak-city/README.md), then run:
 
@@ -60,6 +75,8 @@ folder until a second experiment demonstrates what can be shared.
 ```text
 run.mjs                     Game selection and argument forwarding
 games/lepak-city/            First experiment and its existing scripts
+games/tower-of-saviors/      Orb solver and drag input (board recognition pending)
+games/2048/                  Headless web 2048: DOM perception, verified moves, strategy eval
 test/cli.test.mjs            Device-free CLI checks
 ```
 

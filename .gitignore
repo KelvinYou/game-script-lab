@@ -6,3 +6,4 @@ runlog.jsonl
 *.log
 output/
 screenshots/
+vendor/

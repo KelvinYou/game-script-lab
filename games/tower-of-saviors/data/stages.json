@@ -1,0 +1,291 @@
+{
+ "version": 1,
+ "stages": {
+  "第一章第六話召喚師的資格戰鬥": {
+   "title": "第一章第六話召喚師的資格戰鬥",
+   "total": 4,
+   "waves": [
+    {
+     "enemies": [
+      {
+       "hp": 2587360,
+       "attack": 3920,
+       "defense": 65000,
+       "cd": 2,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "瀧甲女兵CD2 @2,587,360%3,920@65,000 沒有技能"
+      },
+      {
+       "hp": 2672750,
+       "attack": 3904,
+       "defense": 66000,
+       "cd": 2,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "劍輝騎軍CD2 鑣2,672,7503,904@66,000 沒有技能"
+      }
+     ]
+    },
+    {
+     "enemies": [
+      {
+       "hp": 2672750,
+       "attack": 3904,
+       "defense": 66000,
+       "cd": 2,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "劍輝騎軍CD2 @2,672,7503,904@66,000 沒有技能"
+      },
+      {
+       "hp": 1395420,
+       "attack": 1578,
+       "defense": 45000,
+       "cd": 1,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "REEFCD1 @1,395,420&1,578@45,000 沒有技能"
+      },
+      {
+       "hp": 1395420,
+       "attack": 1578,
+       "defense": 45000,
+       "cd": 1,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "REEFCD1 @1,395,420&1,578@45,000 沒有技能"
+      }
+     ]
+    },
+    {
+     "enemies": [
+      {
+       "hp": 1395420,
+       "attack": 1578,
+       "defense": 45000,
+       "cd": 1,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "鱗舞拳手CD1 @1,395,420&1,578@45,000 沒有技能"
+      },
+      {
+       "hp": 2672750,
+       "attack": 3904,
+       "defense": 66000,
+       "cd": 2,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "劍輝騎軍CD2 @2,672,750&3,904@66,000 沒有技能"
+      },
+      {
+       "hp": 3036970,
+       "attack": 3873,
+       "defense": 71000,
+       "cd": 2,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "槍獵衝鋒CD2 @3,036,970&3,873@71,000 沒有技能"
+      }
+     ]
+    },
+    {
+     "enemies": [
+      {
+       "hp": 2672750,
+       "attack": 3904,
+       "defense": 66000,
+       "cd": 2,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "劍輝騎軍CD2 @2,672,7503,904@66,000 沒有技能"
+      },
+      {
+       "hp": 1395420,
+       "attack": 1578,
+       "defense": 45000,
+       "cd": 1,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "CcD1 @1,395,420&1,578@45,000 沒有技能"
+      },
+      {
+       "hp": 3036970,
+       "attack": 3873,
+       "defense": 71000,
+       "cd": null,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "槍狠衝鋒GD2 @3,036,9703,873@71,000 沒有技能"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

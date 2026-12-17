@@ -1,0 +1,276 @@
+{
+ "version": 1,
+ "enemies": [
+  {
+   "hash": "91a289811320e0c0",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [
+     {
+      "color": "W",
+      "n": 5
+     }
+    ],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": ";$湖藍水盾|X100@10VY【人粒水符石】3SHER之5粒水符石=才能對敵人造成傷害>否則敵人承受傷害變為1|%S100®@[25>‧消除D5>才能對敵人造成傷害>否則敵人承受傷害變為110|bu‘e’湖藍水盾說100全10【三5消除=5ALKA=>才能對敵人造成傷害=>否則敵人承受傷害變為1",
+   "summary": [
+    "≥5粒W"
+   ],
+   "firstSeen": "2026-12-17T09:23:26.863Z",
+   "lastSeen": "2026-12-17T09:23:26.864Z",
+   "seen": 1
+  },
+  {
+   "hash": "d94859691370e0c0",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [
+     {
+      "color": "F",
+      "n": 5
+     }
+    ],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "qOs)|S100®10VSHIRESBLA=才能對敵人造成傷害>否則敵人承受傷害變為1|Oe火微銀盾說100®@VY[25><‧消除D5粒火符石能對敵人造成傷害>否則敵人承受傷害變為110|Oe火微銀盾100全10VY2%‧消除SS粒火符石=>才能對敵人造成傷害六否則敵人承受傷害變為1",
+   "summary": [
+    "≥5粒F"
+   ],
+   "firstSeen": "2026-12-17T09:25:05.565Z",
+   "lastSeen": "2026-12-17T09:25:05.566Z",
+   "seen": 1
+  },
+  {
+   "hash": "5e5c5c680931f0e0",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [
+     {
+      "color": "E",
+      "n": 5
+     }
+    ],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "q生息木盾說100®@10VY[25AAAI)HIRESHARE=才能對敵人造成傷害>否則敵人承受傷害變為1|生息木盾S100®[>5粒木符石】‧消除之5粒木符石能對敵人造成傷害>否則敵人承受傷害變為110|\\,‘o生息木盾說100全10SAGE)>消除粒木符石=>才能對敵人造成傷害=>否則敵人承受傷害變為1",
+   "summary": [
+    "≥5粒E"
+   ],
+   "firstSeen": "2026-12-17T09:25:42.818Z",
+   "lastSeen": "2026-12-17T09:25:42.818Z",
+   "seen": 1
+  },
+  {
+   "hash": "d8d998808e1870f0",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [
+     {
+      "color": "L",
+      "n": 5
+     }
+    ],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "q+-|S100®@10VY[2S‧消除之5粒光符石=才能對敵人造成傷害>否則敵人承受傷害變為1|+WY聖十字說100®@VY【5粒光符石‧消除之5粒光符石能對敵人造成傷害>否則敵人承受傷害變為110|\\\\4一W金100全10VY[2S‧消除粒光符石=>才能對敵人造成傷害六否則敵人承受傷害變為1",
+   "summary": [
+    "≥5粒L"
+   ],
+   "firstSeen": "2026-12-17T09:26:12.405Z",
+   "lastSeen": "2026-12-17T09:26:12.405Z",
+   "seen": 1
+  },
+  {
+   "hash": "c64844046ee3c1c0",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [
+     {
+      "color": "D",
+      "n": 5
+     }
+    ],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "dCW|X100@10VY[25‧消除D5HERE=>才能對敵人造成傷害>否則敵人承受傷害變為1|CYnersS100®@VY[25>‧消除D5粒暗符石能對敵人造成傷害>否則敵人承受傷害變為110|\\\\4CW金骷髏大盾100全10VY【人粒暗符石】‧消除粒暗符石=>才能對敵人造成傷害六否則敵人承受傷害變為1",
+   "summary": [
+    "≥5粒D"
+   ],
+   "firstSeen": "2026-12-17T09:26:12.405Z",
+   "lastSeen": "2026-12-17T09:26:12.405Z",
+   "seen": 1
+  },
+  {
+   "hash": "0202c20483137175",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "4$十SetX2,198@68,000當受到敵人攻擊時,隨機將1直行的符石轉化BE||學蛾光神合說2,198©@68,000當受到敵人攻擊時,隨機將1直行的符石轉化為光符石||學蛾光神合X2,198全68,000當受到敵人攻擊時,隨機將1直行的符石轉化為光符石二",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-17T09:32:10.234Z",
+   "lastSeen": "2026-12-17T09:32:10.234Z",
+   "seen": 1
+  },
+  {
+   "hash": "cc5e5fb3bc7773f7",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "4$十SetX2,198@68,000當受到敵人攻擊時,隨機將1直行的符石轉化BE||學蛾光神合說2,198©@68,000當受到敵人攻擊時,隨機將1直行的符石轉化為光符石||學蛾光神合X2,198全68,000當受到敵人攻擊時,隨機將1直行的符石轉化為光符石二",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-17T09:32:10.234Z",
+   "lastSeen": "2026-12-17T09:32:10.234Z",
+   "seen": 1
+  },
+  {
+   "hash": "c9091b4e69393df5",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": true,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "32|XS@|X6,629@83,000VYGEEK)&(FI連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害|\\Sf碧岩神合@S6,629@83,000VYFiETRE:符石需以指定的形狀消除(可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害|\\Sf碧岩神合@說全6,62983,000YSEKI)Bi指定形狀:符石需以指定的形狀消除(可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害",
+   "summary": [
+    "限制形狀"
+   ],
+   "firstSeen": "2026-12-17T09:32:35.832Z",
+   "lastSeen": "2026-12-17T09:38:28.351Z",
+   "seen": 2
+  },
+  {
+   "hash": "0200c227811333d9",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 4,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "4$©簾水神合X2,067@43,000v244連擊(Combo)或以上才會對敵人造成攻擊傷害|©簾水神合說2,067@43,000v(2488/8)*44連擊(Combo)或以上才會對敵人造成攻擊傷害|©簾水神合說全2,06743,000VvCOM244328(Combo)或以上才會對敵人造成攻擊傷害",
+   "summary": [
+    "≥4連擊"
+   ],
+   "firstSeen": "2026-12-17T09:39:53.037Z",
+   "lastSeen": "2026-12-17T09:39:53.037Z",
+   "seen": 1
+  },
+  {
+   "hash": "ce56dfd77363e525",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 4,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "4$ds飛焰神合X2,225@42,000v244連擊(Combo)或以上才會對敵人造成攻擊傷害|dsHt飛焰神合說2,225@42,000v[2488)8)244連擊(Combo)或以上才會對敵人造成攻擊傷害|dsHt飛焰神合說全2,22542,000VvCOM244328(Combo)或以上才會對敵人造成攻擊傷害",
+   "summary": [
+    "≥4連擊"
+   ],
+   "firstSeen": "2026-12-17T09:39:53.038Z",
+   "lastSeen": "2026-12-17T09:39:53.038Z",
+   "seen": 1
+  }
+ ],
+ "unknownLog": [
+  {
+   "text": "qOs)|S100®10VSHIRESBLA=才能對敵人造成傷害>否則敵人承受傷害變為1|Oe火微銀盾說100®@VY[25><‧消除D5粒火符石能對敵人造成傷害>否則敵人承受傷害變為110|Oe火微銀盾100全10VY2%‧消除SS粒火符石=>才能對敵人造成傷害六否則敵人承受傷害變為1",
+   "at": "2026-12-17T09:23:49.740Z"
+  }
+ ]
+}
