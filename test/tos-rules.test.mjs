@@ -98,3 +98,13 @@ test('≥N粒 shield survives the digit prefix garbling seen live (消除D5粒�
   const r = parseRules('Oe火微銀盾說100®@VY[25><‧消除D5粒火符石能對敵人造成傷害>否則敵人承受傷害變為1');
   assert.deepEqual(r.minOrbs, [{ color: 'F', n: 5 }]);
 });
+
+test('限制形狀 without 盾 (OCR cut it) still sets shape; 首殺盾 is recognised, not unknown', () => {
+  const r = parseRules('【限制形狀');
+  assert.equal(r.shape, true);
+  assert.deepEqual(parseRules('【首殺盾】').unknown, []);
+});
+
+test('N連擊盾 needs N combos in the FIRST wave (measured: first wave 3 of total 8 did no damage)', () => {
+  for (const t of ['【≥5連擊盾】', '【>5連擊盾】', '【固定5連擊盾】']) { const r = parseRules(t); assert.equal(r.firstCombos, 5, t); assert.equal(r.minCombos, 5, t); }
+});

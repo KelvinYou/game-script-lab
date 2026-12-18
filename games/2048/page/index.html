@@ -8,8 +8,9 @@
   .score-container { display: inline-block; background: #bbada0; color: #fff; padding: 6px 18px; border-radius: 4px; margin: 8px; }
   .grid { position: relative; width: 456px; height: 456px; margin: 0 auto; background: #bbada0; border-radius: 6px; }
   .tile { position: absolute; width: 100px; height: 100px; line-height: 100px; border-radius: 3px; font-weight: bold; font-size: 40px; background: #eee4da; }
-  .game-message { display: none; position: absolute; inset: 0; background: rgba(238,228,218,.73); font-size: 48px; padding-top: 180px; box-sizing: border-box; }
-  .game-message.game-over, .game-message.game-won { display: block; }
+  .tile.tile-large { font-size: 27px; }
+  .game-message { display: none; margin-left: 8px; font-weight: bold; }
+  .game-message.game-over, .game-message.game-won { display: inline-block; }
   /* positions: 1-based column-row, like the original 2048 */
   .tile-position-1-1{left:12px;top:12px}.tile-position-2-1{left:124px;top:12px}.tile-position-3-1{left:236px;top:12px}.tile-position-4-1{left:348px;top:12px}
   .tile-position-1-2{left:12px;top:124px}.tile-position-2-2{left:124px;top:124px}.tile-position-3-2{left:236px;top:124px}.tile-position-4-2{left:348px;top:124px}
@@ -20,9 +21,10 @@
 <body>
 <h1>2048</h1>
 <div class="score-container">Score <span id="score">0</span></div>
+<button type="button" id="undo" disabled>Undo</button>
+<span class="game-message" role="status"></span>
 <div class="grid">
   <div class="tile-container"></div>
-  <div class="game-message"><p class="msg"></p></div>
 </div>
 <script>
 // Independent implementation of 2048, deliberately separate from the bot's engine.
@@ -38,6 +40,7 @@ function rnd() {
 }
 const grid = Array.from({ length: 4 }, () => Array(4).fill(0)); // grid[row][col]
 let score = 0, won = false, over = false;
+const undoStack = [];
 
 function spawn() {
   const empty = [];
@@ -56,7 +59,7 @@ function line(cells) {
   return out;
 }
 function move(dir) {
-  const before = JSON.stringify(grid);
+  const before = { grid: grid.map(row => row.slice()), score, won, over, rngState };
   for (let i = 0; i < 4; i++) {
     const idx = [0, 1, 2, 3].map(j => (dir === 'left' || dir === 'right') ? [i, j] : [j, i]);
     const rev = dir === 'right' || dir === 'down';
@@ -64,10 +67,18 @@ function move(dir) {
     const merged = line(order.map(([r, c]) => grid[r][c]));
     order.forEach(([r, c], k) => { grid[r][c] = merged[k]; });
   }
-  if (JSON.stringify(grid) === before) return;
+  if (grid.every((row, r) => row.every((tile, c) => tile === before.grid[r][c]))) return;
+  undoStack.push(before);
   spawn();
   if (grid.some(row => row.includes(2048))) won = true;
   over = !canMove();
+  render();
+}
+function undo() {
+  const previous = undoStack.pop();
+  if (!previous) return;
+  grid.splice(0, grid.length, ...previous.grid);
+  ({ score, won, over, rngState } = previous);
   render();
 }
 function canMove() {
@@ -84,16 +95,20 @@ function render() {
   for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (grid[r][c]) {
     const el = document.createElement('div');
     el.className = `tile tile-${grid[r][c]} tile-position-${c + 1}-${r + 1}`;
+    el.classList.toggle('tile-large', grid[r][c] >= 10000);
     el.textContent = grid[r][c];
     box.appendChild(el);
   }
   document.getElementById('score').textContent = score;
+  document.getElementById('undo').disabled = !undoStack.length;
   const msg = document.querySelector('.game-message');
   msg.className = 'game-message' + (over ? ' game-over' : won ? ' game-won' : '');
-  msg.querySelector('.msg').textContent = over ? 'Game over!' : won ? 'You win!' : '';
+  msg.textContent = over ? 'Game over!' : won ? 'You win!' : '';
 }
 const keys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+document.getElementById('undo').addEventListener('click', undo);
 document.addEventListener('keydown', e => {
+  if (e.key.toLowerCase() === 'z' && !e.altKey) { e.preventDefault(); undo(); return; }
   if (keys[e.key] && !over) { e.preventDefault(); move(keys[e.key]); }
 });
 spawn(); spawn(); render();

@@ -55,10 +55,11 @@ const BATTLE_CONTINUE = /^board gone|^no battle board/;
 let _db = null;
 const getDb = () => (_db ??= openDb());
 
-export async function autopilot({ maxSteps = 50, log = () => {}, battle = true, rules = true, force = false, runId = Date.now().toString(36) } = {}) {
+export async function autopilot({ maxSteps = 50, log = () => {}, battle = true, rules = true, force = false, full = false, video: wantVideo = true, runId = Date.now().toString(36) } = {}) {
   const shots = join(here, 'screenshots', 'stops');
   mkdirSync(shots, { recursive: true });
   let last = null, repeats = 0, touch = null, fights = 0, unknownLooks = 0;
+  const video = wantVideo ? await (await import('./video.mjs')).startVideo(rec => log(rec)) : null;
   try {
     for (let step = 1; step <= maxSteps; step++) {
       if (await ensureApp()) { log({ step, event: 'launched' }); await sleep(5000); }
@@ -72,10 +73,10 @@ export async function autopilot({ maxSteps = 50, log = () => {}, battle = true, 
         const { satisfied, buildBonus } = await import('./constraints.mjs');
         const { loadStage } = await import('./stageinfo.mjs');
         const r = await battleLoop({ capture, touch, readRules, loadStage, db: getDb(), satisfied, buildBonus, sleep, log: rec => log({ step, fight: fights, ...rec }), shotDir: join(here, 'screenshots', 'runs') },
-          { rules, force, runId: `${runId}-f${fights}` });
+          { rules, force, full, runId: `${runId}-f${fights}` });
         log({ step, screen: 'battle', fight: fights, action: `battle ended: ${r.stop}`, turns: r.turns, wave: r.wave });
         last = null; repeats = 0;
-        if (!BATTLE_CONTINUE.test(r.stop)) {
+        if (!BATTLE_CONTINUE.test(r.stop) && !(full && r.stop === 'max turns')) {
           const file = savePng(capture(), join(shots, `${Date.now()}-battle.png`), null, 2);
           return { stop: `battle: ${r.stop}`, screen: 'battle', file, step };
         }
@@ -108,5 +109,6 @@ export async function autopilot({ maxSteps = 50, log = () => {}, battle = true, 
     return { stop: 'max steps', step: maxSteps };
   } finally {
     if (touch) await touch.close();
+    if (video) { (await import('./screen.mjs')).useVideo(null); video.close(); }
   }
 }

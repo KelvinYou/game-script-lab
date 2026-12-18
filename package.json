@@ -2,7 +2,7 @@
   "name": "game-script-lab",
   "version": "0.1.0",
   "private": true,
-  "description": "AI-written scripts for game automation experiments, starting with Lepak City",
+  "description": "AI-written scripts for game automation experiments",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -11,6 +11,8 @@
     "start": "node run.mjs",
     "test": "node --test",
     "summary": "node games/lepak-city/summary.mjs",
-    "pitfalls": "node games/lepak-city/pitfalls-audit.mjs"
+    "pitfalls": "node shared/pitfalls-audit.mjs",
+    "cost": "python3 ${PERSONAL_OS:-$HOME/Documents/dev/personal-os}/scripts/agent_cost.py record game-script-lab",
+    "costs": "python3 ${PERSONAL_OS:-$HOME/Documents/dev/personal-os}/scripts/agent_cost.py table game-script-lab"
   }
 }

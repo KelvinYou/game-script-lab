@@ -1,0 +1,11 @@
+{
+ "_note": "Boards read by eye from saved frames (P28). '?' = hidden (fog). dim: true = the board should read as unreadable.",
+ "stops/1797488199525-unknown.png": { "board": "LLWFLFLDELWFEWHHDEDLFFLEHDFHHW" },
+ "stops/1797488131682-unknown.png": { "board": "ELEDEELLFELHHEDLDLFWEDWHLWDEHF" },
+ "stops/1797494333578-unknown.png": { "board": "FHEWDHDDWEFDEWLLWDLDFHHLWDFFHE" },
+ "stops/1797497980248-unknown.png": { "board": "EFHEWD?FEHED?WEHDH?WLLFWLLHEFD" },
+ "stops/1797499162645-battle.png": { "board": "EFELLWLFHWLFDEWHDHLLFLFHLHDLLD" },
+ "stops/1797493169482-battle.png": { "board": "LELFLLEHHLHEDFFHHLWWFDEEDFEWFE" },
+ "stops/1797488151758-unknown.png": { "board": "ELHHEDEDDLDHLFLDELHELFDLWWDHWW", "dim": true },
+ "stops/1797488093954-unknown.png": { "board": "FEFDWHDLDHEEHLELDLHWDWWHLFDEHF", "dim": true }
+}

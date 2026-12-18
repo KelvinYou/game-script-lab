@@ -87,14 +87,6 @@ test('interpolate visits every corner and spaces samples', () => {
   for (let i = 1; i < pts.length; i++) assert.ok(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) <= 20.0001);
 });
 
-test('every Tower of Saviors pitfall declares how it is enforced', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { parsePitfalls, audit } = await import('../games/lepak-city/pitfalls-audit.mjs');
-  const r = audit(parsePitfalls(readFileSync(new URL('../games/tower-of-saviors/PITFALLS.md', import.meta.url), 'utf8')));
-  assert.ok(r.total >= 1);
-  assert.deepEqual(r.missing, []);
-});
-
 test('solve command works without a device', () => {
   const entry = fileURLToPath(new URL('../run.mjs', import.meta.url));
   const r = spawnSync(process.execPath, [entry, 'tower-of-saviors', 'solve', 'WFWLDHDWHLEFHLDEHLEDLHFDLHEDLE', '4'], {

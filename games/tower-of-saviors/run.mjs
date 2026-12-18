@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseBoard, formatBoard, solve, SHAPES } from './solve.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const COMMANDS = ['stage', 'enemies', 'solve', 'drag', 'pointer', 'shot', 'auto', 'probe', 'snap', 'turn', 'rules', 'battle'];
+const COMMANDS = ['snapeval', 'diagnose', 'stage', 'enemies', 'solve', 'drag', 'pointer', 'shot', 'auto', 'probe', 'snap', 'turn', 'rules', 'battle', 'video', 'replay', 'stops'];
 const [cmd, ...args] = process.argv.slice(2);
 
 if (!cmd || ['--help', '-h', 'help'].includes(cmd)) {
@@ -17,14 +17,20 @@ Commands:
   drag x,y x,y ... [ms=12]            One-finger drag through the pixel points
   pointer on|off                      Android "pointer location" trail, to check drags by eye
   shot [file]                         Save a screenshot under screenshots/
-  auto [maxSteps=50] [norules] [nobattle] [force]  Follow screens.mjs; on a battle board play the whole fight in-process
-  battle [maxTurns=60] [norules] [force]  Play the current fight: settle → rules once per wave → solve → drag, one log line per turn
+  auto [maxSteps=50] [norules] [nobattle] [force] [full] [novideo]  Follow screens.mjs; on a battle board play the whole fight in-process.
+                                      full: never stop for a rule (unknown shield, no satisfying path, no damage); novideo: screencap frames
+  battle [maxTurns=60] [norules] [force] [full] [novideo]  Play the current fight: settle → rules once per wave → solve → drag, one log line per turn
   stage                               Read every wave's enemies (HP, attack, defence, skills) from the pause menu; no focus change
   enemies                             List the enemy rule library (data/enemies.json): who has which skills, how often seen
   rules                               Long-press each enemy, OCR its rule panel, print the first-wave constraints
   snap                                Read the 6x5 board from the screen (W F E L D H ?)
   turn [maxSteps=30] [rules] [solve flags]  snap, solve and drag one move; rules reads enemy panels first and only moves when a path satisfies them
+  video [seconds=10]                  Read-only: compare scrcpy stream frames with screencap (latency, colour, board read)
   probe [x,y,w,h]                     OCR lines (whole screen) or hash + colour of one rectangle
+  diagnose                            No phone: why each zero-damage turn did nothing (overlap, rule-unmet, misplay, hidden-rule)
+  snapeval                            No phone: board recognition against hand-read boards (data/board-labels.json)
+  replay [write]                      No phone: re-classify saved stop frames, score against data/screen-labels.json
+  stops [n=12]                        No phone: the last n stop frames as ONE contact sheet + each one's OCR keywords; read this, not each PNG
 Device setup: games/tower-of-saviors/README.md`);
   process.exit(0);
 }
@@ -35,6 +41,62 @@ if (!COMMANDS.includes(cmd)) {
 
 const log = rec => appendFileSync(join(here, 'runlog.jsonl'), JSON.stringify({ t: new Date().toISOString(), ...rec }) + '\n');
 
+if (cmd === 'diagnose') {
+  const { classifyTurns, loadTurns, summarise } = await import('./diagnose.mjs');
+  const rows = classifyTurns(loadTurns());
+  for (const r of rows.filter(r => r.why !== 'ok'))
+    console.log(`${r.runId.padEnd(13)} w${r.wave} t${r.turn}  ${r.why.padEnd(11)} dmg ${r.dmgPct}  kept ${r.kept == null ? '-' : r.kept.toFixed(2)}  rules ${JSON.stringify(r.rules ?? {}).slice(0, 60)}`);
+  console.log(JSON.stringify(summarise(rows)));
+  process.exit(0);
+}
+if (cmd === 'snapeval') {
+  const t = await (await import('./replay.mjs')).snapEval();
+  const { recordEval } = await import('../../shared/evallog.mjs');
+  if (t.cells) recordEval({ game: 'tower-of-saviors', task: 'board-read', policy: 'hue-centre', n: t.cells, metrics: { score: t.right / t.cells, wrong: t.wrong, unknown: t.unknown } });
+  process.exit(t.wrong ? 1 : 0);
+}
+if (cmd === 'stops') {
+  const { existsSync, readFileSync } = await import('node:fs');
+  const { contactSheet, ocrKeywords } = await import('../../shared/sheet.mjs');
+  const n = +args.find(a => /^\d+$/.test(a)) || 12;
+  const file = join(here, 'runlog.jsonl');
+  const rows = (existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : [])
+    .map(l => { try { return JSON.parse(l); } catch { return null; } })
+    .filter(r => r?.stop && r.file && existsSync(r.file)).slice(-n);
+  if (!rows.length) { console.log('no saved stop frames in runlog.jsonl'); process.exit(0); }
+  rows.forEach((r, i) => console.log(`${String(i + 1).padStart(2)}. ${r.t?.slice(5, 16) ?? ''} ${r.screen ?? '-'} | ${r.stop} | ${ocrKeywords(r.text).join(' / ') || '(no text)'}`));
+  const out = contactSheet(rows.map(r => r.file), join(here, 'screenshots', 'stops-sheet.png'));
+  console.log(`sheet (row-major, 6 per row, numbered as above): ${out}`);
+  process.exit(0);
+}
+if (cmd === 'replay') {
+  const { replay } = await import('./replay.mjs');
+  const s = replay({ write: args.includes('write') });
+  const { recordEval } = await import('../../shared/evallog.mjs');
+  if (s.n) recordEval({ game: 'tower-of-saviors', task: 'screen-classify', policy: 'screens.mjs', n: s.n, metrics: { score: s.ok / s.n, miss: s.miss.length } });
+  process.exit(s.miss.length ? 1 : 0);
+}
+if (cmd === 'video') {
+  // Read-only check of the stream source: timing, colour error and board read against screencap.
+  const { openVideo } = await import('./video.mjs');
+  const { capture, savePng } = await import('./screen.mjs');
+  const { readBoard } = await import('./snap.mjs');
+  let t = Date.now();
+  const v = await openVideo().waitFirst();
+  console.log(`stream up in ${Date.now() - t} ms, ${v.w}x${v.h}`);
+  for (let k = 0; k < 3; k++) {
+    t = Date.now(); const a = capture(); const capMs = Date.now() - t;
+    t = Date.now(); const b = v.capture(); const vidMs = Date.now() - t;
+    let diff = 0, n = 0;
+    for (let i = 0; i < a.px.length; i += 4 * 97) for (let c = 0; c < 3; c++) { diff += Math.abs(a.px[i + c] - b.px[i + c]); n++; }
+    console.log(`screencap ${capMs} ms, stream ${vidMs} ms, mean |diff| ${(diff / n).toFixed(1)}; board cap ${readBoard(a)} stream ${readBoard(b)}`);
+    if (k === 0) { savePng(b, join(here, 'screenshots', 'video-frame.png'), null, 2); savePng(a, join(here, 'screenshots', 'video-cap.png'), null, 2); }
+  }
+  const f0 = v.frames(); await new Promise(r => setTimeout(r, 3000));
+  console.log(`frames in 3 s: ${v.frames() - f0}`);
+  v.close();
+  process.exit(0);
+}
 if (cmd === 'enemies') {
   const { openDb } = await import('./enemydb.mjs');
   const { data } = openDb();
@@ -54,7 +116,8 @@ if (cmd === 'solve') {
   process.exit(0);
 }
 
-const { openTouch, adb, screenshot } = await import('./touch.mjs');
+const { openTouch, adb, screenshot, serial } = await import('./touch.mjs');
+const lockPhone = async () => { const { acquire, lockFile, deviceId } = await import('../../shared/lock.mjs'); acquire(lockFile(deviceId(adb, serial))); };   // P26, shared with every game and social-lab
 if (cmd === 'pointer') {
   adb('shell', 'settings', 'put', 'system', 'pointer_location', args[0] === 'off' ? '0' : '1');
   console.log(`pointer location ${args[0] === 'off' ? 'off' : 'on'}`);
@@ -63,24 +126,28 @@ if (cmd === 'pointer') {
   mkdirSync(dir, { recursive: true });
   console.log(screenshot(join(dir, args[0] || `shot-${Date.now()}.png`)));
 } else if (cmd === 'auto') {
+  await lockPhone();
   const { autopilot } = await import('./auto.mjs');
   const r = await autopilot({ maxSteps: +args.find(a => /^\d+$/.test(a)) || 50, battle: !args.includes('nobattle'), rules: !args.includes('norules'), force: args.includes('force'),
+    full: args.includes('full'), video: !args.includes('novideo'),
     log: rec => { console.log(JSON.stringify(rec)); log({ cmd, ...rec }); } });
   console.log(`STOPPED: ${r.stop} (screen ${r.screen ?? '-'}, step ${r.step})${r.file ? `\nframe: ${r.file}` : ''}`);
 } else if (cmd === 'battle') {
+  await lockPhone();
   const { battleLoop } = await import('./battle.mjs');
   const { readRules } = await import('./rules.mjs');
   const { satisfied, buildBonus } = await import('./constraints.mjs');
   const { capture } = await import('./screen.mjs');
   const { loadStage } = await import('./stageinfo.mjs');
   const t = await openTouch();
+  const video = args.includes('novideo') ? null : await (await import('./video.mjs')).startVideo(rec => console.log(JSON.stringify(rec)));
   try {
     const r = await battleLoop({ capture, touch: t, readRules, loadStage, db: (await import('./enemydb.mjs')).openDb(), satisfied, buildBonus, sleep: ms => new Promise(res => setTimeout(res, ms)),
       log: rec => { console.log(JSON.stringify(rec)); log(rec); }, shotDir: join(here, 'screenshots', 'runs') },
-      { maxTurns: +args.find(a => /^\d+$/.test(a)) || 60, rules: !args.includes('norules'), force: args.includes('force') });
+      { maxTurns: +args.find(a => /^\d+$/.test(a)) || 60, rules: !args.includes('norules'), force: args.includes('force'), full: args.includes('full') });
     console.log(`STOPPED: ${r.stop} (wave ${r.wave}, ${r.turns} turns)`);
     if (r.rules) console.log('rules ' + JSON.stringify(r.rules));
-  } finally { await t.close(); }
+  } finally { await t.close(); video?.close(); }
 } else if (cmd === 'stage') {
   const { loadStage } = await import('./stageinfo.mjs');
   const st = await loadStage();

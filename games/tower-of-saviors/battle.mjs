@@ -7,6 +7,8 @@ import { pixel, savePng, colorDist, meanColor, dhash } from './screen.mjs';
 import { mergeRules, parseRules } from './rules.mjs';
 import { readBoard, toHsv, GEOM } from './snap.mjs';
 import { shapeCells } from './shape.mjs';
+import { startEndCells } from './startend.mjs';
+import { readTeam, teamColors, teamBonus } from './team.mjs';
 import { parseBoard, solve, applyPath, evaluate, cellCenter, findCombos } from './solve.mjs';
 
 // Geometry on the 1080x2340 MI 9, measured on saved battle frames (2026-12-17).
@@ -128,24 +130,44 @@ export const stageRules = (stage, wave) => {
   return w?.enemies?.length ? mergeRules(w.enemies.map(e => e.rules)) : null;
 };
 
-const NEEDS_HUMAN = r => r.startEnd ? 'start/end cells' : r.unknown.length ? `unknown rule: ${r.unknown[0]}` : null;
+// Fewest combos that still finish the wave (P22: each combo costs ~1.3 s of animation). Damage per turn is modelled
+// as k·c·(1 + 0.25·(c − 1)) (orbs grow with combos, plus the combo bonus); k comes from this wave's last turn
+// that did damage. Needs 1.5× the remaining HP. Rules that ask for combos, colours or shapes are never capped.
+const comboDmg = c => c * (1 + 0.25 * (c - 1));
+export function comboCap(rules, history) {
+  const constrained = rules && (rules.minCombos || rules.firstCombos || rules.needColors?.length || rules.attrs || rules.clear.length || rules.minOrbs?.length || rules.plus || rules.shape || rules.accum);
+  const last = history?.turns?.findLast(t => t.dmgPct > 0 && t.combos > 0);
+  if (constrained || !last || !(history.remainPct > 0)) return {};
+  const k = last.dmgPct / comboDmg(last.combos);
+  for (let c = 3; c < 12; c++) if (k * comboDmg(c) >= history.remainPct * 1.5) return { maxCombos: c };
+  return {};
+}
+
+// Only an unknown rule needs a human now: start/end and shape are read from each frame. In `full` mode even that
+// degrades to plain play (most combos) and is logged, so a run never waits for a person (P23).
+const NEEDS_HUMAN = r => r.unknown.length ? `unknown rule: ${r.unknown[0]}` : null;
 const compact = r => r && Object.fromEntries(Object.entries(r).filter(([, v]) => (Array.isArray(v) ? v.length : v)));
 
 // One battle. deps: { capture, touch, readRules, satisfied, buildBonus, log, sleep, shotDir }; read/hp/team/now are test seams.
 // Returns { stop, turns, wave } when the board is gone (battle over or a popup) or a turn needs a human.
-export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, force = false, maxSteps = 30, diagonal = false, runId = Date.now().toString(36) } = {}) {
+export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, force = false, full = false, maxSteps = 30, diagonal = false, runId = Date.now().toString(36) } = {}) {
   const { capture, touch, log, sleep } = deps;
   const settle = () => waitSettled({ capture, sleep, read: deps.read, hp: deps.hp, now: deps.now });   // read/hp/now: test seams
-  const team = deps.team ?? teamHp;
+  const teamHpOf = deps.team ?? teamHp;
   const shotDir = deps.shotDir && join(deps.shotDir, runId);
   if (shotDir) mkdirSync(shotDir, { recursive: true });
   let s = await settle();
   if (!s.board) return { stop: 'no battle board', turns: 0, wave: 0 };
   let reshuffles = 0, wave = 1, rules = null, waveStart = s.enemy, stuck = 0, rulesReadAt = -1;
+  // Team attributes once per fight (P27), logged on every turn. The colour bonus is off unless deps.teamWeight > 0:
+  // the simulator found it costs damage under the plain formula (P29); colour-conditional leader skills need it.
+  const team = (deps.readTeam ?? readTeam)(s.f), colors = teamColors(team);
+  const attrBonus = deps.teamWeight > 0 ? teamBonus(colors, deps.teamWeight) : null;
+  const history = { turns: [], remainPct: 0 };   // this wave's turns, for comboCap
   // Whole-stage rules once per fight (cached by stage title), so no wave needs a long-press (P21).
   if (useRules && deps.loadStage && deps.stage === undefined) {
     try { deps.stage = await deps.loadStage(); } catch (e) { deps.stage = null; log({ cmd: 'battle', runId, event: 'stage info failed', error: String(e.message ?? e).slice(0, 200) }); }
-    if (deps.stage) { wave = deps.stage.current ?? 1; log({ cmd: 'battle', runId, event: 'stage info', title: deps.stage.title, cached: deps.stage.cached, ms: deps.stage.ms, waves: deps.stage.waves.map(w => w.enemies.map(e => ({ hp: e.hp, atk: e.attack, def: e.defense, summary: e.summary }))) }); }
+    if (deps.stage) { wave = deps.stage.current ?? 1; log({ cmd: 'battle', runId, event: 'stage info', title: deps.stage.title, cached: deps.stage.cached, stable: deps.stage.stable, ms: deps.stage.ms, waves: deps.stage.waves.map(w => w.enemies.map(e => ({ hp: e.hp, atk: e.attack, def: e.defense, summary: e.summary }))) }); }
     s = await settle();
     if (!s.board) return { stop: 'board gone after reading stage info', turns: 0, wave };
     waveStart = s.enemy;
@@ -153,7 +175,7 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
   for (let turn = 1; turn <= maxTurns; turn++) {
     const t0 = Date.now(), times = { settleMs: s.ms };
     let before = s.enemy;
-    const teamPct = team(s.f);
+    const teamPct = teamHpOf(s.f);
     times.hpMs = Date.now() - t0;
 
     // Rules: once per wave, again after 2 turns without damage (P11).
@@ -186,30 +208,45 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
       before = s.enemy;
       }
       const why = NEEDS_HUMAN(rules);
-      if (why) {
+      if (why && full) log({ cmd: 'battle', runId, wave, turn, event: 'unknown rule, playing on (full mode)', unknownRules: rules.unknown });
+      else if (why) {
         log({ cmd: 'battle', runId, wave, turn, board: s.board, rules: compact(rules), stop: `needs a human: ${why}` });
         return { stop: `needs a human: ${why}`, turns: turn - 1, wave, rules };
       }
     }
 
     let t = Date.now();
-    const board = parseBoard(s.board);
-    const bonusFn = rules ? deps.buildBonus(rules, s.board) : null;
+    // A cleared wave leaves waveStart without bars; the first turn of the next wave that reads bars becomes its start.
+    if (!(waveStart?.px > 0) && before?.px > 0) waveStart = before;
+    history.remainPct = waveStart?.px > 0 && before?.px > 0 ? Math.min(100, 100 * before.px / waveStart.px) : 0;
+    // X符石無法被消除: those orbs can move but never match; 'x' is such an orb for the solver.
+    const board = parseBoard(s.board).map(c => rules?.noClear?.includes(c) ? 'x' : c);
+    const ruleBonus = rules ? deps.buildBonus(rules, s.board) : null;
+    const bonusFn = ruleBonus && attrBonus ? (b, e) => ruleBonus(b, e) + attrBonus(b, e) : ruleBonus ?? attrBonus;
     // Shape shield: the outline changes every turn, so read it from this frame (P19).
     const shape = rules?.shape ? (deps.shapeCells ?? shapeCells)(s.f) : null;
-    if (rules?.shape && !shape) {
+    // 起結有序: the GO cell and the end marker move every turn, so read them from this frame too (P23).
+    const se = rules?.startEnd ? (deps.startEndCells ?? startEndCells)(s.f) : null;
+    // No vortex found yet: keep one full-size frame per wave, the calibration material startend.mjs still lacks.
+    if (rules?.startEnd && !se && shotDir && !rules.startEndShot) { rules.startEndShot = savePng(s.f, join(shotDir, `startend-w${wave}-t${turn}.png`)); }
+    if (rules?.startEnd && !se && !full) {
+      log({ cmd: 'battle', runId, wave, turn, board: s.board, rules: compact(rules), stop: 'needs a human: start/end cells not found' });
+      return { stop: 'needs a human: start/end cells not found', turns: turn - 1, wave, rules };
+    }
+    if (rules?.shape && !shape && !full) {
       log({ cmd: 'battle', runId, wave, turn, board: s.board, rules: compact(rules), stop: 'needs a human: shape outline not found' });
       return { stop: 'needs a human: shape outline not found', turns: turn - 1, wave, rules };
     }
-    const r = solve(board, { maxSteps, diagonal, bonusFn, beam: bonusFn || shape ? 2500 : 600, ...(shape ? { shape, shapeFixed: true } : {}) });
-    let ok = true;
-    if (rules) {
+    const cap = comboCap(rules, history), comboCapUsed = cap.maxCombos ?? null;
+    const r = solve(board, { maxSteps, diagonal, bonusFn, beam: ruleBonus || shape ? 2500 : 600, ...(shape ? { shape, shapeFixed: true } : {}), ...(se ? { start: se.start, end: se.end } : {}), ...cap });
+    let ok = r.path.length >= 2;   // empty when no path within maxSteps reaches a required end cell
+    if (rules && ok) {
       const nb = applyPath(board, r.path), tot = {};
       for (const c of s.board) tot[c] = (tot[c] ?? 0) + 1;
       ok = deps.satisfied(rules, nb, evaluate(nb), tot);
     }
     let reshuffle = false;
-    if (!ok && force) {
+    if (!ok && (force || full)) {
       // No move can satisfy the rules this turn (e.g. fewer than 5 orbs of the shield colour). Reshuffle: most
       // combos, but keep the shield colour on the board so skyfall can top it up.
       const keep = rules.plusColor ?? null;
@@ -217,7 +254,7 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
       Object.assign(r, resolve); reshuffle = true;
     }
     times.solveMs = Date.now() - t;
-    if (!ok && !force) {
+    if (!ok && !force && !full) {
       log({ cmd: 'battle', runId, wave, turn, board: s.board, rules: compact(rules), predicted: { combos: r.combos, firstWave: r.firstWave }, stop: 'no path satisfies the rules' });
       return { stop: 'no path satisfies the rules (rerun with force to reshuffle)', turns: turn - 1, wave, rules };
     }
@@ -240,15 +277,16 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
       predicted: { combos: r.combos, firstWave: r.firstWave, steps: r.steps, residual: evaluate(applyPath(board, r.path)).board.join('') },
       afterBoard: s.board || null,   // post-skyfall board: surviving orbs vs predicted.residual measures solver accuracy, new orbs measure skyfall
       enemy: { before: before.px, after: s.board ? after.px : null, bars: before.bars.length, dmgPct: s.board && !newWave && before.px ? Math.round(100 * (before.px - after.px) / before.px) : null },
-      teamPct, stuck, reshuffles, shot, samples: out.samples,
+      team, teamPct, stuck, reshuffles, maxCombos: comboCapUsed, startEnd: se, shot, samples: out.samples,
       ms: { ...times, totalMs: Date.now() - t0 },
     });
+    history.turns.push({ combos: r.combos, dmgPct: s.board && !newWave && before.px && waveStart?.px > 0 ? 100 * (before.px - after.px) / waveStart.px : null });
     if (!s.board) return { stop: 'board gone (battle over or popup)', turns: turn, wave };
     // Enemy bars gone after damage: the wave was cleared; the next wave's rules are unknown (P19).
     const cleared = s.board && before.px > 0 && after.px === 0;
-    if (cleared && !newWave) { wave++; rules = null; waveStart = after; stuck = 0; rulesReadAt = -1; }
-    if (newWave) { wave++; rules = null; waveStart = after; stuck = 0; rulesReadAt = -1; }
+    if (cleared || newWave) { wave = deps.stage?.total ? Math.min(wave + 1, deps.stage.total) : wave + 1; rules = null; waveStart = after; stuck = 0; rulesReadAt = -1; history.turns = []; }
     if (!useRules && stuck >= 2) return { stop: 'no damage for 2 turns; read the enemy rules', turns: turn, wave };
+    if (full) continue;   // full mode: play on until the board is gone (win, death or max turns)
     if (reshuffles >= 8) return { stop: 'reshuffled 8 times and the shield rule is still not reachable; needs a human', turns: turn, wave, rules };
     if (stuck >= 4) return { stop: 'no damage for 4 turns even with the rules re-read; needs a human', turns: turn, wave, rules };
   }

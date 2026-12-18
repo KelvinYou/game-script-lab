@@ -10,7 +10,7 @@ When something goes wrong (a `⚠ INCIDENT` from `run.mjs`, a stall or a wasted 
 4. Continue.
 
 Each entry's fix must live in the code where possible, not only in this file.
-Every entry ends with an `Enforced by:` line tagged `[code]`, `[test]`, `[text]` or `[note]`. `[text]` marks a rule that only lives in this file. `node games/lepak-city/pitfalls-audit.mjs` lists them; `npm test` fails if an entry has no tag.
+Every entry ends with an `Enforced by:` line tagged `[code]`, `[test]`, `[text]` or `[note]`. `[text]` marks a rule that only lives in this file. `npm run pitfalls` (`shared/pitfalls-audit.mjs`) lists them for every game; `npm test` fails if an entry has no tag.
 
 ## Ground rules
 

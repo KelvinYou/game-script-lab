@@ -161,3 +161,38 @@ test('a stage info that fails to load falls back to the long-press path', async 
   }, { maxSteps: 6 });
   assert.equal(reads, 1);
 });
+
+test('parseEnemyCard: two numbers are attack + defence (HP line lost); fixGluedHp drops an icon read as a digit (P26)', async () => {
+  const { fixGluedHp } = await import('../games/tower-of-saviors/stageinfo.mjs');
+  const c = parseEnemyCard('泉湖之鹿CD1 @1,725@5,200 沒有技能');
+  assert.deepEqual([c.name, c.hp, c.attack, c.defense], ['泉湖之鹿', null, 1725, 5200]);
+  const waves = [{ enemies: [parseEnemyCard('迅捷獵犬CD1 41,613,810%&1,522@4,600 沒有技能'), parseEnemyCard('迅捷獵犬CD1 @1,613,810%&1,522@4,600 沒有技能')] }];
+  assert.equal(fixGluedHp(waves), 1);
+  assert.deepEqual(waves[0].enemies.map(e => e.hp), [1613810, 1613810]);
+});
+
+test('parseEnemyCard: name digits are not stats, and a glued HP icon digit is dropped when another pass has it clean', () => {
+  const t = '武裝機體序號5213GDl 610,395,1404,199@430,000 >【突擊10%】|武裝機體序號5213 G/B) 4 10,395,140 X 4,199 e 430,000 >【碎裂】 進場時隨機碎4個位置';
+  const c = parseEnemyCard(t);
+  assert.deepEqual([c.hp, c.attack, c.defense], [10395140, 4199, 430000]);
+  assert.ok(c.rules.unsupported.includes('crack'));
+});
+
+test('collapsedTitles: a title with another title (or nothing) right below is collapsed; one with text below is open', async () => {
+  const { collapsedTitles } = await import('../games/tower-of-saviors/stageinfo.mjs');
+  const L = (text, y) => ({ text, center: [300, y] });
+  const lines = [L('第1階段', 540), L('第2階段', 590), L('【突擊10%】', 700), L('突擊1次。', 740), L('【碎裂】', 800)];
+  assert.deepEqual(collapsedTitles(lines).map(l => l.text), ['【碎裂】', '第1階段']);
+});
+
+test('mergeScans: noisy numbers lose to the majority, rules are the union of all scans', async () => {
+  const { mergeScans, parseEnemyCard } = await import('../games/tower-of-saviors/stageinfo.mjs');
+  const card = t => parseEnemyCard(t);
+  const good = card('猛鐮行軍CD2 9,536,740 7,648 470,000 >【起結有序】');
+  const bad = card('猛鐮行軍CD2 9,536,740 7,648 31');
+  const noRule = card('猛鐮行軍CD2 9,536,740 7,648 470,000');
+  const m = mergeScans([[{ enemies: [bad] }], [{ enemies: [good] }], [{ enemies: [noRule] }]]);
+  const e = m[0].enemies[0];
+  assert.deepEqual([e.hp, e.attack, e.defense], [9536740, 7648, 470000]);
+  assert.equal(e.rules.startEnd, true);
+});

@@ -5,7 +5,12 @@ import { pixel } from './screen.mjs';
 import { toHsv, GEOM } from './snap.mjs';
 
 const ROWS = 5, COLS = 6;
-const silver = p => { const { s, v } = toHsv(p); return s < 0.28 && v > 0.30 && v < 0.95; };
+// The frame is silver on some stages and gold on others (story 4, 2026-12-18: (214,170,90), (222,215,148)).
+const silver = p => {
+  const { h, s, v } = toHsv(p);
+  if (s < 0.28 && v > 0.30 && v < 0.95) return true;
+  return h >= 30 && h <= 60 && s >= 0.30 && s <= 0.75 && v >= 0.68 && v <= 0.92;
+};
 
 // Share of samples along one grid edge (middle part of the cell side, +-6 px across the line) that are silver.
 function framed(f, x0, y0, dx, dy, geom, step = 2) {

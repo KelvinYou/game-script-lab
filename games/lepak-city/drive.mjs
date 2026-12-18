@@ -1,14 +1,12 @@
 // Drive the current vehicle along the GPS arrows by holding the touch joystick (x = steer, y = throttle).
 // usage: node drive.mjs [stopDist=4] [timeoutSec=120] [maxThr=0.6]
-import { joystickBounds } from './lib.mjs';
+import { joystickBounds, socketClient } from './lib.mjs';
 
 const WS = process.env.LEPAK_WS;
 const VEHICLE = process.env.LEPAK_VEHICLE;
 const stopDist = +(process.argv[2] || 4), timeout = +(process.argv[3] || 120) * 1000, MAXT = +(process.argv[4] || 0.6);
 const ws = new WebSocket(WS);
-let id = 0; const pend = new Map();
-const send = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-ws.onmessage = m => { const d = JSON.parse(m.data); if (pend.has(d.id)) { pend.get(d.id)(d.result); pend.delete(d.id); } };
+const { send } = socketClient(ws);   // shared/cdp.mjs: deadline + error handling
 const evalv = async e => (await send('Runtime.evaluate', { expression: e, returnByValue: true }))?.result?.value;
 const STATE = `(()=>{const {s,c}=window.__cap; let gm=null; s.children.forEach(o=>{ if(o.isInstancedMesh&&o.material&&o.material.color&&o.material.color.getHexString()==='ffd34d'&&(!gm||o.count>gm.count)) gm=o}); window.__gpsMesh=gm;
  const pts=[]; if(gm){const M=new THREE.Matrix4(),v=new THREE.Vector3(); for(let i=0;i<gm.count;i++){gm.getMatrixAt(i,M); v.setFromMatrixPosition(M); pts.push([v.x,v.z])}}

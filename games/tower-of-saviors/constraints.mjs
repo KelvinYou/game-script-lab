@@ -30,6 +30,8 @@ export function satisfied(rules, nb, e, total) {
   if (rules.minCombos && e.combos < rules.minCombos) return false;
   if (rules.plus && !gs.some(g => isPlus(g) && (!rules.plusColor || nb[g[0]] === rules.plusColor))) return false;
   if (rules.attrs && new Set(cols.filter(c => c !== 'H')).size < rules.attrs) return false;
+  if (rules.firstCombos && gs.length < rules.firstCombos) return false;
+  if (rules.needColors?.some(c => !cols.includes(c))) return false;
   return true;
 }
 
@@ -50,6 +52,11 @@ export function buildBonus(rules, board) {
     if (rules.plus) s += gs.some(g => isPlus(g) && (!rules.plusColor || nb[g[0]] === rules.plusColor)) ? 4e5 : plusHint(nb, rules.plusColor) ** 2 * 2000;
     if (rules.accum) s += e.waves.flat().filter(g => g.color === rules.accum.color).reduce((n, g) => n + g.size, 0) * 15000;   // cumulative shield: clear as many as possible
     if (rules.attrs) s += Math.min(rules.attrs, new Set(cols.filter(c => c !== 'H')).size) * 80000;
+    // 首消N Combo: at least N groups in the first wave, exactly N preferred (the wiki says the first batch must make N).
+    if (rules.firstCombos) s += gs.length === rules.firstCombos ? 3.2e5 : gs.length > rules.firstCombos ? 3e5 : gs.length * 20000;
+    if (rules.needColors?.length) s += rules.needColors.filter(c => cols.includes(c)).length * 1e5;
+    for (const c of rules.softClear ?? []) { const need = total[c] ?? 0, got = gs.filter(g => nb[g[0]] === c).reduce((n, g) => n + g.length, 0); s += need && got === need ? 2500 : got * 150; }   // 化血: worth about 2.5 combos when every one goes
+    for (const c of rules.soft ?? []) s -= gs.filter(g => nb[g[0]] === c).reduce((n, g) => n + g.length, 0) * 400;   // 弱化鎖定: a bit under half a combo per orb
     return s;
   };
 }

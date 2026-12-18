@@ -21,7 +21,7 @@ export const formatBoard = b => Array.from({ length: ROWS }, (_, r) => b.slice(r
 // One clear step: returns the matched groups (arrays of indices) without changing the board.
 export function findCombos(b) {
   const hit = new Uint8Array(ROWS * COLS);
-  const ok = i => b[i] && b[i] !== '?' && b[i] !== '.';
+  const ok = i => b[i] && b[i] !== '?' && b[i] !== '.' && b[i] !== 'x';   // x: an orb that cannot be cleared
   for (let r = 0; r < ROWS; r++) for (let c = 0; c + 2 < COLS; c++) {
     const i = r * COLS + c;
     if (ok(i) && b[i] === b[i + 1] && b[i] === b[i + 2]) hit[i] = hit[i + 1] = hit[i + 2] = 1;
@@ -111,7 +111,8 @@ function shapeHint(b, shape, fixed = false) {
   return { best, exact };
 }
 
-export function solve(board, { maxSteps = 20, beam = 600, diagonal = false, clearAll = null, shape = null, shapeFixed = false, bonusFn = null, start = null, end = null } = {}) {
+// pairsWeight, stepCost: score weights, tuned offline with sim.mjs (P29).
+export function solve(board, { maxSteps = 20, beam = 600, diagonal = false, clearAll = null, shape = null, shapeFixed = false, bonusFn = null, start = null, end = null, maxCombos = 0, pairsWeight = 3, stepCost = 1 } = {}) {
   const dirs = diagonal ? DIRS8 : DIRS4;
   const total = clearAll ? board.filter(x => x === clearAll).length : 0;
   const score = (b, steps) => {
@@ -123,7 +124,9 @@ export function solve(board, { maxSteps = 20, beam = 600, diagonal = false, clea
     }
     if (bonusFn) bonus += bonusFn(b, e);
     if (shape) { const h = shapeHint(b, shape, shapeFixed); bonus += h.exact ? 200000 : h.best * h.best * 2000; }
-    return { e, s: bonus + e.combos * (shape ? 100 : 1000) + pairs(b) * 3 - steps };
+    // maxCombos: count combos only up to the cap and charge a little for each one over it (animation time, P22).
+    const c = maxCombos ? Math.min(e.combos, maxCombos) - Math.max(0, e.combos - maxCombos) * 0.2 : e.combos;
+    return { e, s: bonus + c * (shape ? 100 : 1000) + pairs(b) * pairsWeight - steps * stepCost };
   };
   let best = { path: [], ...evaluate(board), s: -Infinity };
   let layer = [];

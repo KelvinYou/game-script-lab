@@ -2,6 +2,7 @@
 // The server runs on the phone as the shell user and injects MotionEvents through InputManager,
 // so a single finger can follow any path: DOWN, many MOVEs, UP.
 import { execFileSync, spawn } from 'node:child_process';
+import { createAdb } from '../../shared/adb.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -18,32 +19,10 @@ export const SERVER = {
 };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-let SERIAL = process.env.TOS_SERIAL || null;
-function pickSerial() {
-  const dev = execFileSync('adb', ['devices'], { encoding: 'utf8', timeout: ADB_TIMEOUT_MS, killSignal: 'SIGKILL' }).split('\n').slice(1)
-    .filter(l => /\tdevice$/.test(l)).map(l => l.split('\t')[0]);
-  if (!dev.length) throw new Error('PHONE NOT CONNECTED: no adb device. Plug in USB, unlock, accept the debugging prompt.');
-  return dev.find(s => !s.includes(':')) || dev[0];
-}
-// Every adb call has a deadline: a hung `screencap` once blocked the whole run for 20 minutes with no output (P18).
-// A timed-out call is killed and tried once more, then fails loudly so the caller can stop.
-export const ADB_TIMEOUT_MS = 25000;
-export function guarded(call, { tries = 2, label = 'adb' } = {}) {
-  for (let i = 1; ; i++) {
-    try { return call(); } catch (e) {
-      if (e.code !== 'ETIMEDOUT') throw e;
-      if (i >= tries) throw new Error(`${label} timed out after ${tries} tries of ${ADB_TIMEOUT_MS / 1000}s: the phone or adb is hung (unplug and replug USB, then \`adb kill-server\`)`);
-    }
-  }
-}
-export function adb(...args) {
-  SERIAL ??= pickSerial();
-  return guarded(() => execFileSync('adb', ['-s', SERIAL, ...args], { encoding: 'utf8', timeout: ADB_TIMEOUT_MS, killSignal: 'SIGKILL' }), { label: `adb ${args.slice(0, 2).join(' ')}` });
-}
-adb.raw = (...args) => {   // binary output (screencap)
-  SERIAL ??= pickSerial();
-  return guarded(() => execFileSync('adb', ['-s', SERIAL, ...args], { maxBuffer: 64 << 20, timeout: ADB_TIMEOUT_MS, killSignal: 'SIGKILL' }), { label: `adb ${args.slice(0, 2).join(' ')}` });
-};
+// Serial pinning, Wi-Fi fallback and the per-call deadline (P18) live in shared/adb.mjs.
+// TOS_SERIAL pins a device; TOS_WIFI=<ip>:5555 is tried when no device is listed.
+export { guarded, ADB_TIMEOUT_MS } from '../../shared/adb.mjs';
+export const { adb, serial } = createAdb({ serialEnv: 'TOS_SERIAL', wifiEnv: 'TOS_WIFI' });
 // Human-like input. HUMAN=0 turns it off (tests, calibration). Amplitudes are px on a 1080-wide screen,
 // well inside one orb cell (~180 px) so a wobble never lands on the neighbour.
 export const HUMAN = process.env.HUMAN !== '0';
@@ -78,7 +57,7 @@ export function screenSize() {
   return m ? [+m[1], +m[2]] : [1080, 2340];
 }
 
-function ensureServerFile() {
+export function ensureServerFile() {
   if (!existsSync(SERVER.local)) {
     // P2: curl, not fetch: Node does not trust the system keychain, so a TLS-inspecting proxy breaks fetch
     mkdirSync(dirname(SERVER.local), { recursive: true });
@@ -116,11 +95,10 @@ export function interpolate(points, px = 20) {
 
 export async function openTouch() {
   ensureServerFile();
-  SERIAL ??= pickSerial();
   adb('push', SERVER.local, SERVER.remote);
   const scid = (Math.random() * 0x7fffffff | 0).toString(16).padStart(8, '0');
   const port = adb('forward', 'tcp:0', `localabstract:scrcpy_${scid}`).trim();
-  const proc = spawn('adb', ['-s', SERIAL, 'shell',
+  const proc = spawn('adb', ['-s', serial(), 'shell',
     `CLASSPATH=${SERVER.remote} app_process / com.genymobile.scrcpy.Server ${SERVER.version}`,
     `scid=${scid}`, 'tunnel_forward=true', 'video=false', 'audio=false', 'control=true',
     'send_device_meta=false', 'clipboard_autosync=false', 'cleanup=false', 'log_level=warn'], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -177,7 +155,6 @@ export async function openTouch() {
 }
 
 export function screenshot(file) {
-  SERIAL ??= pickSerial();
   writeFileSync(file, adb.raw('exec-out', 'screencap', '-p'));
   return file;
 }

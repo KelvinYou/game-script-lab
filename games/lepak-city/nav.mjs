@@ -1,6 +1,6 @@
 // Walk along the in-game GPS arrows (read-only) by holding the touch joystick via CDP.
 // usage: node nav.mjs [stopDist=2.5] [timeoutSec=90] [run=0]
-import { joystickBounds, sleep } from './lib.mjs';
+import { joystickBounds, sleep, socketClient } from './lib.mjs';
 
 const WS = process.env.LEPAK_WS;
 const stopDist = +(process.argv[2] || 2.5), timeout = +(process.argv[3] || 90) * 1000, RUN = process.argv[4] === '1';
@@ -9,9 +9,7 @@ const QUEST = process.env.LEPAK_QUEST_WALK;
 const PLAYER = process.env.LEPAK_PLAYER;
 const STOP_PROMPT = process.env.LEPAK_STOP_PROMPT;
 const ws = new WebSocket(WS);
-let id = 0; const pend = new Map();
-const send = (method, params = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
-ws.onmessage = m => { const d = JSON.parse(m.data); if (pend.has(d.id)) { pend.get(d.id)(d.result); pend.delete(d.id); } };
+const { send } = socketClient(ws);   // shared/cdp.mjs: deadline + error handling
 const evalv = async e => (await send('Runtime.evaluate', { expression: e, returnByValue: true }))?.result?.value;
 const STATE = `(()=>{const {s,c}=window.__cap; let gm=null; s.children.forEach(o=>{ if(o.isInstancedMesh&&o.material&&o.material.color&&o.material.color.getHexString()==='ffd34d'&&(!gm||o.count>gm.count)) gm=o}); window.__gpsMesh=gm;
  const pts=[]; if(gm){const M=new THREE.Matrix4(),v=new THREE.Vector3(); for(let i=0;i<gm.count;i++){gm.getMatrixAt(i,M); v.setFromMatrixPosition(M); pts.push([v.x,v.z])}}

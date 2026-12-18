@@ -265,12 +265,669 @@
    "firstSeen": "2026-12-17T09:39:53.038Z",
    "lastSeen": "2026-12-17T09:39:53.038Z",
    "seen": 1
+  },
+  {
+   "hash": "1c1ebd6967e56363",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "|CWY迅捷|S1,522®@4,600沒有技能|CWY迅捷1,522®@4,600沒有技能|C金迅捷獵犬1,522®@4,600沒有技能",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-17T10:39:19.938Z",
+   "lastSeen": "2026-12-17T10:39:19.938Z",
+   "seen": 1
+  },
+  {
+   "hash": "86864267633065f3",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "unknown": []
+   },
+   "text": "|CWY迅捷|S1,522®@4,600沒有技能|CWY迅捷1,522®@4,600沒有技能|C金迅捷獵犬1,522®@4,600沒有技能",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-17T10:39:19.939Z",
+   "lastSeen": "2026-12-17T10:39:19.939Z",
+   "seen": 1
+  },
+  {
+   "hash": "3f2d753233c9991b",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "|+-邦德思基|S100@10沒有技能|-+->mene100®10沒有技能|-+->mene100®10沒有技能",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-18T03:52:14.869Z",
+   "lastSeen": "2026-12-18T03:52:14.870Z",
+   "seen": 2
+  },
+  {
+   "hash": "3f2cb03ab94d8909",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "|邦德思基|S100@10沒有技能|+->mene100®10沒有技能|+->mene100®10沒有技能",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-18T03:52:14.870Z",
+   "lastSeen": "2026-12-18T03:52:14.870Z",
+   "seen": 1
+  },
+  {
+   "hash": "c6da98980f7e343c",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "|C《aman|S100@10沒有技能|C《aman100®10沒有技能|C《aman100®10沒有技能",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-18T03:52:35.064Z",
+   "lastSeen": "2026-12-18T03:52:35.064Z",
+   "seen": 1
+  },
+  {
+   "hash": "081418928c078683",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 5,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "4q©|S5,000@45,000>【魂暈狀態】@>(SSH之5組屬性符石】@>[212連擊盾】212|2©S5,000@45,000>【魂暈狀態】@>【首消之5組屬性符石】@>[212連擊盾】212|2C3Hom時崎狂三@S5,00045,000>【魂暈狀態】>(SSH&>【之12連擊盾】:12",
+   "summary": [
+    "5屬"
+   ],
+   "firstSeen": "2026-12-18T03:53:24.608Z",
+   "lastSeen": "2026-12-18T03:53:24.608Z",
+   "seen": 1
+  },
+  {
+   "hash": "94287e06938343c6",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 5,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "44@|S5,000@45,000>【魂暈狀態】«=>【首消之5組屬性符石盾】>(512連擊盾】:12||©S5,000@45,000>【魂暈狀態】«=>【首消之5組屬性符石盾】>(512連擊盾】:122|2|C3Hom時崎狂三@S5,000e45,000Zo>【魂暈狀態】od>【首消之5組屬性符石盾】>【之12連擊盾】:12",
+   "summary": [
+    "5屬"
+   ],
+   "firstSeen": "2026-12-18T03:53:42.945Z",
+   "lastSeen": "2026-12-18T03:54:18.795Z",
+   "seen": 3
+  },
+  {
+   "hash": "3075594c041418a8",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [
+     "touch-trap"
+    ],
+    "unknown": []
+   },
+   "text": "42AMwere@|\\2,768@110,000v【燃燒之軌】w敵人會燃燒移動符石時所觸碰的位置,每觸碰被燃燒的位置,對召喚師造成500點的傷害||Ostiene@|S2,768110,000Vv回敵人會燃燒移動符石時所觸碰的位置,每觸碰被燃燒的位置,對召喚師造成500點的傷害||Ostiene@|X全2,768110,000了【燃燒之軌】回敵人會燃燒移動符石時所觸碰的位置,每觸碰被燃燒的位置,對召喚師造成500點的傷害",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-18T03:58:38.123Z",
+   "lastSeen": "2026-12-18T04:33:12.436Z",
+   "seen": 8
+  },
+  {
+   "hash": "f619199bd1d1d1dd",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "44\\2am|S5,049@130,000了【轉化符石技能無效】所有轉化符石技能效果無效(轉化種族符石而不改變符石種類的技能除外)。|入>28HS5,049@130,000了【轉化符石技能無效】所有轉化符石技能效果無效(轉化種族符石而不改變符石種類的技能除外)。|入>28H5,049全130,000了【轉化符石技能無效】所有轉化符石技能效果無效(轉化種族符石而不改變符石種類的技能除外)e",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-18T03:58:38.124Z",
+   "lastSeen": "2026-12-18T04:33:12.436Z",
+   "seen": 9
+  },
+  {
+   "hash": "55dcaa4b16e9f5f0",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 6,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 6,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "q©|S9,999@360,000>(ie6連擊盾】>【嘆血屠刀900%0】%%|q©9,999@360,000>【固定6連擊盾】>【血屠刀9090】|$@©@S9,999e360,000>[Bie6>【血屠刀90%)90%",
+   "summary": [
+    "≥6連擊"
+   ],
+   "firstSeen": "2026-12-18T04:00:41.951Z",
+   "lastSeen": "2026-12-18T04:39:16.633Z",
+   "seen": 4
+  },
+  {
+   "hash": "1b5d92c9e8b0cd30",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": {
+     "color": "L",
+     "n": 15
+    },
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "q|C4messes-班點S3,837480,000>【光符石護盾15粒】>回復弱化|C4seer-斑點X3,837©@480,000>【光符石護盾15粒】He>回復弱化@|C4輪拷問.班四|S3,837全480,000>15粒】>回復弱化@",
+   "summary": [
+    "累計15粒L"
+   ],
+   "firstSeen": "2026-12-18T04:01:07.096Z",
+   "lastSeen": "2026-12-18T04:40:26.468Z",
+   "seen": 8
+  },
+  {
+   "hash": "1b5519d382cd4d9c",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 5,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "2C$©|X4,464®@480,000>【首攻CD1)>【五屬盾】>【隱匿之途-6格】©|2C49mS4,464@480,000>【首攻CD1】>【五屬盾金>【隱匿之途-6格】0|q|C4-斑點@S4,464@480,000>【首攻CD1】>【五屬盾金>【隱匿之途-6格】@",
+   "summary": [
+    "5屬"
+   ],
+   "firstSeen": "2026-12-18T04:14:50.602Z",
+   "lastSeen": "2026-12-18T04:35:38.808Z",
+   "seen": 2
+  },
+  {
+   "hash": "a60e4e2896cc624a",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [
+     "W",
+     "F",
+     "E"
+    ],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "3qUM-=|X6,556@320,000v【三屬盾】同時消除水符石,火符石及木符石才會對敵人造成攻擊傷害||QMRHE©|X6,556@320,000了【三屬盾】&同時消除水符石,火符石及木符石才會對敵人造成攻擊傷害||AM/克拉肯@|Xe6,556320,000VY【三屬盾】&同時消除水符石,火符石及木符石才會對敵人造成攻擊傷害",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-18T04:46:25.009Z",
+   "lastSeen": "2026-12-18T04:46:25.009Z",
+   "seen": 1
+  },
+  {
+   "hash": "093174ddc2a7c8ce",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": true,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "%-©|說6,486@340,000VY【限制形狀】&指定形狀:符石需以指定的形狀消除(不可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害|©$€人尖牙撕咬.‧©說6,486@340,000aETRE符石需以指定的形狀消除(不可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害|q©-©Xe6,486340,000VBiALASBR(不可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害",
+   "summary": [
+    "限制形狀"
+   ],
+   "firstSeen": "2026-12-18T05:03:36.870Z",
+   "lastSeen": "2026-12-18T05:03:36.870Z",
+   "seen": 1
+  },
+  {
+   "hash": "755d156595f932af",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": true,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "%BARR©|6,486@340,000VY&指定形狀:符石需以指定的形狀消除(不可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害|$€人尖牙撕咬‧©6,486@340,000iETRE:符石需以指定的形狀消除(不可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害|2$€人尖牙撕咬‧©Xe6,486340,000V指定形狀:符石需以指定的形狀消除(不可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害",
+   "summary": [
+    "限制形狀"
+   ],
+   "firstSeen": "2026-12-18T05:03:36.871Z",
+   "lastSeen": "2026-12-18T05:03:36.871Z",
+   "seen": 1
+  },
+  {
+   "hash": "0f15b63879f2ce13",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": true,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "qann©|X7,648470,000>【起結有序】>【減傷抗性-消水符石減少抗性】||©ase-機械螞蟻(@X7,648470,000>【起結有序】>【減傷抗性-消水符石減少抗性】||ds©-機械螞蟻(@S7,648全470,000>【起結有序】給>【減傷抗性-消水符石減少抗性】10%",
+   "summary": [
+    "起結有序"
+   ],
+   "firstSeen": "2026-12-18T05:08:59.266Z",
+   "lastSeen": "2026-12-18T05:08:59.266Z",
+   "seen": 1
+  },
+  {
+   "hash": "2f933438b273cad8",
+   "rules": {
+    "clear": [],
+    "avoid": [
+     "F"
+    ],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "3qPPane©|4417®@470,000>【首攻CD1】>【火連擊零化】@攻前盾:敵人無視任何攻擊傷害,直至敵人第1次攻擊v||9-muse©|S4,417470,000>【首攻>【火連擊零化】©攻前盾:敵人無視任何攻擊傷害,直至敵人第1次攻擊v|q|©|說4,417全470,000>【首攻CD1】>【火連車擊零化】®攻前盾:敵人無視任何攻擊傷害,BER人第1次攻擊v",
+   "summary": [
+    "首消不可F"
+   ],
+   "firstSeen": "2026-12-18T05:42:39.495Z",
+   "lastSeen": "2026-12-18T05:42:39.495Z",
+   "seen": 1
+  },
+  {
+   "hash": "488c33454d3713ae",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": true,
+    "plusColor": "D",
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "|2二學環光聖戰|8,768@470,000>【首攻CD2】>【暗十字限盾>【攻】||十iy環聖戰-SER8,768@470,000>【首攻CD2】>【暗十字限盾>【攻】@2|2|3環光聖戰.涅索伊@S8,768e470,000>【首攻CD2】>【暗十字限盾1組)】&>【傅攻愈強】@",
+   "summary": [
+    "D十字"
+   ],
+   "firstSeen": "2026-12-18T05:52:00.016Z",
+   "lastSeen": "2026-12-18T05:52:00.016Z",
+   "seen": 1
+  },
+  {
+   "hash": "2b3a0b31751cb098",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": true,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "3qOHmes©|X4,959@490,000>【首攻CD1】>【克制敵屬限制形狀】>【終結倒數】%||©S4,959@490,000>【首攻>【克制敵屬限制形狀a人【終結倒數】||rH©S4,9596490,000>【首攻CD1】>【克制敵屬限制形狀a人【終結倒數】",
+   "summary": [
+    "限制形狀"
+   ],
+   "firstSeen": "2026-12-18T05:56:59.418Z",
+   "lastSeen": "2026-12-18T05:56:59.418Z",
+   "seen": 1
+  },
+  {
+   "hash": "6ab0b4f6b8b5c3ee",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": true,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "qOH©|X4,959@490,000>【首攻CD1】>【克制敵屬限制形狀】>【終結倒數】%||-©X4,959@490,000>【首攻CD1】>【克制敵屬限制形狀】a>【終結倒數】2|2|罪狀宣告.©S4,959490,000>【首攻CD1】>【克制敵屬限制形狀】a>【終結倒數】",
+   "summary": [
+    "限制形狀"
+   ],
+   "firstSeen": "2026-12-18T05:56:59.419Z",
+   "lastSeen": "2026-12-18T05:56:59.419Z",
+   "seen": 1
+  },
+  {
+   "hash": "fddbd75c2a273d2e",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": true,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "3qOHmas©|X4,959@490,000>【首攻CD1】>【克制敵屬限制形狀】而>【終結倒數】%||res-©X4,959@490,000>【首攻CD1】>【克制敵屬限制形狀】a【終結倒數2|2|ds地-©S4,959全490,000>【首攻CD1】>【克制敵屬限制形狀】a【終結倒數",
+   "summary": [
+    "限制形狀"
+   ],
+   "firstSeen": "2026-12-18T05:56:59.419Z",
+   "lastSeen": "2026-12-18T05:56:59.419Z",
+   "seen": 1
   }
  ],
  "unknownLog": [
   {
    "text": "qOs)|S100®10VSHIRESBLA=才能對敵人造成傷害>否則敵人承受傷害變為1|Oe火微銀盾說100®@VY[25><‧消除D5粒火符石能對敵人造成傷害>否則敵人承受傷害變為110|Oe火微銀盾100全10VY2%‧消除SS粒火符石=>才能對敵人造成傷害六否則敵人承受傷害變為1",
    "at": "2026-12-17T09:23:49.740Z"
+  },
+  {
+   "text": "32-+-©霧動四@|X6,952@200,000>[BRA)©>Ga|$++©橘動四S6,952@200,000>【首殺盾】太>【限制形狀Fa|q++©橘動四@S6,952e200,000>【首殺盾】太>【限制形狀Fa",
+   "at": "2026-12-18T03:58:38.123Z"
+  },
+  {
+   "text": "3-+-©@|X6,952@200,000>【首殺盾】>【限制形狀i|4++©@S6,952@200,000>【首殺盾】太>【限制形狀Fa|4++©@S6,952e200,000>【首殺盾】太>【限制形狀Fa",
+   "at": "2026-12-18T03:59:07.539Z"
+  },
+  {
+   "text": "32-+-©@|X6,952@200,000>【首殺盾】>【限制形狀||+-©S6,952@>【首殺盾】>【限制形狀Fa200,000@||+-©@S6,952@200,000>【首殺盾】>【限制形狀Fa",
+   "at": "2026-12-18T04:00:05.135Z"
+  },
+  {
+   "text": "32-+-©@|X6,952@200,000>【首殺盾】©>i|2+-©@S6,952@200,000>六>Fa|q+-©@S6,952e200,000>六>Fa",
+   "at": "2026-12-18T04:07:51.503Z"
+  },
+  {
+   "text": "32-+-©@|X6,952@200,000>©>|$+-©@S6,952@200,000>【首殺盾】太yy【限制形狀Fa|q+-©@S6,952e200,000>【首殺盾】太yy【限制形狀Fa",
+   "at": "2026-12-18T04:08:23.957Z"
+  },
+  {
+   "text": "32-+-©@|X6,952@200,000>【首殺盾】>【限制形狀|2+-©@S6,952@200,000>太>Fa|q+-©@S6,952e200,000>太>Fa",
+   "at": "2026-12-18T04:09:14.282Z"
+  },
+  {
+   "text": "2-+-©@|X6,952@200,000>【首殺盾】>【限制形狀】||+-©S6,952@>【首殺盾】>【限制形狀200,000@q|q|+-©@S6,952@200,000>【首殺盾】>【限制形狀",
+   "at": "2026-12-18T04:10:04.451Z"
   }
  ]
 }

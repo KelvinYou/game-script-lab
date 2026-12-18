@@ -118,3 +118,121 @@ returns null. If the outline is not found the battle stops with "shape outline n
 - **Removed:** rule reads (P20, P21): about 20 s a wave to 0; the 1500 ms hold to 600 ms; no extra settle after a stage-info read.
 - **Not done, with the numbers to decide on:** frames from the scrcpy video stream (needs a decoder; `ffmpeg` is installed) would cut the 1.8 s per poll; and a solver that stops at the fewest combos that still kill the wave, since each combo costs about 1.3 s of animation.
 - **Enforced by:** [note] measurements only; no code check.
+
+### P23: every rule gap ended the run, so nothing ran unattended (2026-12-17)
+
+- **Symptom:** the runlog's battle stops were all "needs a human" (unknown shield ×4, shape outline ×2, start/end, no satisfying path). The owner wants full auto.
+- **Research:** no public Tower of Saviors bot exists to borrow from. The English Fandom wiki (Cloudflare blocks fetches) has archived copies of *Enemy Skills By ID* 7, 8 and 12 (1,080 skills); the zh wiki's archived `敵人技能/N` pages quote the **in-game Chinese descriptions** (`技能通稱` + `技能描述`), which is what the panel OCR sees. Parsers were written from those, not from guesses.
+- **Fix:**
+  - `parseRules` covers 單次N+X符石盾 (`N粒或以上X符石`), 首消全X盾 (`消除場上所有X符石才`), 追擊零化 and 傷害吸收 for every colour and hearts (avoid), two-digit combo shields, 首消N Combo (`firstCombos`: first wave ≥ N, exactly N preferred), 同時消除 colour sets (`needColors`), 隨機N屬盾 (any N attributes), X禁消 (`noClear`: the solver sees an `x` orb that moves but never matches), 累積 shields, and 始終盾/拼圖盾 wordings. Hit-count, percent-cap, attribute-only and stealth shields are recognised as needing nothing from the drag. Enhanced-only and touch traps (電擊 風化 黏附 燃燒) are recognised but `unsupported`. All four historical unknown-rule stops and the library's one unknown panel now parse. Over the 245 zh wiki descriptions downloaded (295 archived pages): 168 parsed into rules, 77 recognised but unsupported, 0 unknown. Soft rules (never a reason to reshuffle): 弱化鎖定 and 消X減攻 (`soft`, fewer orbs of that colour), 化血 (`softClear`, clear every locked heart/colour).
+  - `full` mode (`auto … full`, `battle … full`): an unknown rule, a missing start/end or shape outline, or no satisfying path never stops the fight; it logs and plays the best plain move (reshuffle when a rule cannot be met). No-damage and reshuffle limits do not stop it either; the fight ends when the board is gone or at max turns.
+  - 起結有序 = 始終盾: "以指定位置 (綠色漩渦) 的符石開始轉珠及在指定位置 (紅色漩渦) 結束". `startend.mjs` looks for exactly one green and one red vortex in the cell corners (plain corners measured ≤ 4% bright saturated pixels on b1/b3/b5/b7/b9) and passes them to `solve` as `start`/`end`. **Not calibrated on a real vortex frame yet**: with `startEnd` active and nothing found, the loop saves `screenshots/runs/<runId>/startend-w<wave>-t<turn>.png` (full size) for calibration. An unreachable end cell gives an empty path, which counts as unsatisfied, never as a drag.
+  - Fewer combos when the wave is nearly dead (`comboCap`): damage per turn modelled as k·c·(1 + 0.25(c − 1)), k from this wave's last damaging turn, cap = fewest combos reaching 1.5× the remaining HP; never under a combo, colour or shape rule. `solve({ maxCombos })` stops valuing combos past the cap.
+  - Screens: settings page → back (the 10:43 UTC run sat there until the stuck guard); revive offer → decline, never 確定 (魔法石); 體力不足 → STOP; defeat → leave. `stamina-reward` no longer matches a 魔法石 refill offer. The revive, stamina and defeat wordings are the game's usual ones, not yet seen live.
+- **Enforced by:** [code] `parseRules`, `constraints.mjs`, `battleLoop` (`full`, `comboCap`, `noClear`), `startend.mjs`, `screens.mjs`; [test] `test/tos-rules-wiki.test.mjs`, `test/tos-fullauto.test.mjs`, `test/tos-startend.test.mjs`, `test/tos-screens.test.mjs`.
+
+### P24: screencap was the floor on every poll; frames now come from the scrcpy video stream (2026-12-17)
+
+- **Symptom:** P22 measured `screencap` at ~1.8 s over Wi-Fi, paid on every settle poll, every rule read and every screen step.
+- **Fix:** `video.mjs` starts a second, video-only scrcpy server (raw H.264, `raw_stream=true` plus `send_dummy_byte=true` for the connect handshake) and decodes it with ffmpeg in a worker thread into shared memory (`video-worker.mjs`). `screen.mjs capture()` stays synchronous: it blocks with `Atomics.wait` until a frame that arrived after the call (+60 ms), up to 400 ms, so a picture never predates an input sent just before it. Any stream error falls back to screencap for the rest of the run. On by default in `auto` and `battle`; `novideo` turns it off.
+- **Measured:** stream frames differ from screencap by 3/255 on average (p95 8) on the same screen; captures took 80–275 ms against a replayed recording (screencap 1.8–2.2 s).
+- **Traps found on the way:** ffmpeg 9 reading a pipe waits for ~5 MB before the first frame (`-probesize 32 -analyzeduration 0` fixes it) and emits nothing at all with `-fflags nobuffer`; the handshake's `once('data')` left the socket flowing, so chunks before `pipe()` were lost (pause on the first chunk); with the phone screen off or dozing the stream sends no frames (`startVideo` then falls back).
+- **Not verified live yet:** a full battle on the stream (the phone was locked when the code was ready). `node run.mjs tower-of-saviors video` compares both sources read-only.
+- **Enforced by:** [code] `video.mjs`, `video-worker.mjs`, `screen.mjs useVideo`; [note] live check pending.
+
+### P25: 78 runs stopped on "unknown screen", most of them screens a rule already half-knew (2026-12-18)
+
+- **Symptom:** `unknown screen` was the most common stop in `runlog.jsonl` (78), ahead of every battle stop together.
+- **Cause:** replaying the 94 saved stop frames offline (`replay`, frames decoded back to 1080 px with `decodePng`): 33 already matched rules written since, 29 were battle boards from before `isBattleFrame`, 4 were black or event frames. The rest were known screens whose key text OCR lost: the 確定 of a 遊戲公告 dialog, the 選擇關卡 header, a split 戰鬥/準備 title, 進入關卡 and 取消/確認 labels, the Complete banner before its text.
+- **Fix:** fallbacks that do not need the lost word: `notice-button` finds the dark-blue button by colour (`findBlueButton`); `stage-list` also matches two 劇情 tags or two 第N話 titles; `battle-prep` matches 隊伍空間/戰友技能 next to team stats; `bonus-stage`, `orb-hint-prompt` and `friend-request-prompt` tap measured fixed spots when their label is missing; `battle-result` adds the Complete emblem hash (threshold 11: the settled result is 13–14 bits away, popups over it 17+). New screens: `enemy-panel` (close at 300,300 like `readRules`; never on battle prep's equally dark team page), `story-map` (named stop: which seal to open is not calibrated), `home` (BATTLE at 539,2174, **not yet confirmed live**).
+- **Result:** 94/94 saved frames match their hand-checked label in `data/screen-labels.json` (was 33/78 of the unknown stops).
+- **Enforced by:** [code] `screens.mjs`, `replay.mjs`, `decodePng`; [test] `test/tos-screens.test.mjs`; [note] `node run.mjs tower-of-saviors replay` after every rule change.
+
+### P26: two runs on one phone, and why turns did no damage (2026-12-18)
+
+- **Symptom:** 37 of 102 logged turns did 0 % (or −1/−2 %) damage, several at 7–8 combos.
+- **Cause (`diagnose`):** 14 rule-unmet (a shield, expected); 7 **overlap**: runs `mxrfdgcz-f1` and `mxrf6a4m-f4` dragged the same board at the same time, their turns interleave and the board barely changed between turns; 12 hidden-rule (rules satisfied, still nothing; part of them were misread boards, P28); 2 misplay; 2 bar noise. Stage info had OCR errors too: the HP icon read as a leading 4 (41,613,810 for 1,613,810), and a card that lost its HP line shifted attack into HP.
+- **Fix:** `shared/lock.mjs` (was `lock.mjs`): `auto` and `battle` take a per-device lock file, shared with every game, and refuse to start while another live process holds it. `parseEnemyCard` reads two numbers as attack + defence (HP null, so the stage is not cached); `fixGluedHp` drops the extra digit when the same enemy has both readings; the cached stages were re-parsed.
+- **Not possible yet:** fitting the damage model. Only 2 turns have both a known enemy HP and real damage; turns now log `team` so the data accumulates.
+- **Enforced by:** [code] `shared/lock.mjs`, `diagnose.mjs`, `parseEnemyCard`, `fixGluedHp`; [test] `test/tos-diagnose.test.mjs`, `test/tos-stageinfo.test.mjs`.
+
+### P27: the solver did not know which colours the team attacks with (2026-12-18)
+
+- **Symptom:** the score counted combos only; a move that cleared none of the team's colours scored as well as one that cleared all three.
+- **Fix:** `team.mjs` reads the coloured stripe on the left edge of each team card (median hue of saturated pixels; 13 saved frames agree: wood 93–94, water 208, dark 281, fire 13–27 and 349–350, empty slot 0 pixels). `battleLoop` reads it once per fight and logs `team`. `teamBonus` (per team colour cleared in the first wave) is available but **off by default** after P29 showed it costs damage; turn it on with `deps.teamWeight` for a leader skill that needs particular colours. Light (yellow) stripes have not been seen yet.
+- **Enforced by:** [code] `team.mjs`, `battleLoop`; [test] `test/tos-team.test.mjs`.
+
+### P28: pale hearts read as fire; dim boards read as wrong colours (2026-12-18)
+
+- **Symptom:** on 6 hand-read boards plus 2 dim ones, 32 of 237 cells were the wrong colour. Every heart on stages with pale hearts read F, and run `mxr9kyy7` (五屬盾) logged moves as satisfying the shield while it saw fire that was not there.
+- **Cause:** pale hearts sit at hue ~347 with saturation ~0.31, past the 345 heart/fire boundary; real fire is never below saturation 0.57. Dim boards (median cell brightness 0.31–0.38; normal 0.75–0.93) shift hues across boundaries. All 9 dim boards in the run shots came straight after a wave was killed: the loop played a drag into the wave transition.
+- **Fix:** `classify` calls a bright, washed red-pink cell (s 0.12–0.5, v > 0.6) a heart; `readBoard` returns all `?` when the median cell brightness is under 0.5, so the loop waits for the next wave instead of dragging. Outside the battle loop the screen rule `battle-dim` (board dim + heart icon) waits too; without it `auto` stopped on 4 saved frames as unknown (caught by `replay`).
+- **Result:** `snapeval`: wrong cells 32 → 0, dim boards unreadable as intended. Old against new `readBoard` on every saved frame: 32 cells F→H, 3 cells ?→H, no other cell changed; the rest of the difference is dim frames now reading all `?`.
+- **Enforced by:** [code] `classify`, `readBoard`, `DIM_V`; [test] `test/tos-snap.test.mjs`; [note] `node run.mjs tower-of-saviors snapeval` with `data/board-labels.json`.
+
+### P29: solver weights were never tested; a simulator says the defaults are fine (2026-12-18)
+
+- **Question:** the score weights (combo 1000, pairs ×3, −1 per step) and the new team-colour bonus were set by hand.
+- **Method:** `sim.mjs`: random boards and seeded skyfall, the real `solve`, cascades with refill, and the usual damage formula (per card: Σ over its colour's groups of 1 + 0.25·(orbs − 3); × (1 + 0.25·(combos − 1))). Every setting sees the same boards and the same skyfall.
+- **Result:** seed 1, 60 boards, team EFW, attribute weight {0, 300, 600, 1200, 2500} × pairs {0, 3, 15}: damage 11.9–13.0 for all 15, no clear winner. Seed 2, 100 boards, team EFWFFE weighted per card: (0, 3) 25.65, (600, 3) 24.49, (0, 15) 25.09, (2500, 0) 23.41. The colour bonus clears more team colours (turns missing one 76 → 59/100) but costs combos, and combos win under this formula.
+- **Decision:** keep pairs 3 and step cost 1; team-colour bonus off by default (P27).
+- **Limits:** the formula has no leader skill, no enhanced orbs, no defence and uniform skyfall; a colour-conditional leader changes the answer. Re-run with `evalSetting` when the team changes.
+- **Enforced by:** [code] `sim.mjs`, `solve({ pairsWeight, stepCost })`; [test] `test/tos-sim.test.mjs`.
+
+### P30: full-auto from a cold phone: navigation gaps, a gold shape frame, and the helper prompt (2026-12-18)
+
+- **Symptom:** a cold start needed hand taps at the title, home map, seal map, episode card and stage row; story 4 was played blind (every turn `shape: null`); every fight showed the 請先選擇戰友 prompt; a killed run left the enemy panel open with all enemies in the focus queue.
+- **Cause:** `home` tapped BATTLE, which does nothing on this build, and excluded any frame with 新故事; no rules for title, seal, episode, NEW row or the 獲得召喚師 banner. The shape outline is **gold** on this stage ((214,170,90), (222,215,148)), the detector only knew silver. OCR cut 限制形狀盾 to 限制形狀, so the rule did not parse either. Stage info read wave 1 only; waves 2-3 fell back to long-presses.
+- **Fix:** rules `title-tap`, `home` → 新故事, `story-map` → NEW seal, `episode-carousel`, `new-stage-row`, `summoner-gained`; `battle-prep` picks the helper before 確定 (`prepState`); `silver()` also accepts gold; `限制形狀` and 首殺盾 parse. Checked against a settled frame: cells (2,1),(3,1),(4,1),(3,2),(3,3).
+- **Not fixed:** stage info returns empty waves 2-3 (the fallback long-presses focus enemies; `clearFocus` handles it); 首殺盾 is recognised but not played; a shape frame hidden by combo text or empty cells mid-animation can give a wrong small region, so read it only on a settled board.
+- **Enforced by:** [code] `screens.mjs`, `shape.mjs`, `rules.mjs`; [test] `test/tos-screens.test.mjs`, `test/tos-rules.test.mjs`.
+
+### P31: stage info read only wave 1, cached wrong numbers, and skills stayed collapsed (2026-12-18)
+
+- **Symptom:** the 6-combo shield on wave 2 was not followed. Stage info logged `[3,0,0]` enemies for a 3-wave stage, so waves 2-3 fell back to long-presses (4.5 s average, focus changes, OCR noise: 7 "unknown rule" events). The cached 第六話 boss read HP 5,213 / ATK 64,199 / 無技能 (real: 10,395,140 / 4,199 and two skills). A 74-turn analysis first claimed damage was never logged; it is logged under `enemy.dmgPct` (44 of 74 turns; 21 are wave changes, 9 battle end).
+- **Cause:** (1) one 350 ms wait after tapping a wave header, but the accordion animates for about 1 s, so the portraits were not drawn yet; (2) skill lines are collapsed (▶ 【title】) and the numbers live in the description; (3) the parser merged numbers from every OCR pass and counted name digits (武裝機體序號5213) and a leading HP-icon digit (610,395,140); the HP line is often the one a single psm-6 pass drops; (4) the wave counter ran past the stage total (waves 4, 5, 8 on 3-wave stages); (5) a bad read was cached because nothing in it looked unknown.
+- **Fix:** poll up to 2 s for portraits and save `screenshots/stageinfo/stageinfo-waveN-*.png` when a wave still reads empty; `expandSkills` taps collapsed ▶ lines bottom-up (skips open ones); numbers come from one pass, comma-grouped only, and a one-digit-longer HP loses to a clean read in another pass; a card with fewer than 3 numbers gets the extra OCR passes; `wave` is capped at the stage total; 碎裂 → `unsupported: crack`; the old `stages.json` cache was cleared (backup kept in the scratchpad).
+- **Measured on the phone:** all 3 waves read, boss HP/ATK/DEF correct. 38 of 44 measured turns showed 0 % damage, 17 of them under the 累積 15 光 shield (by design: about 3 turns per wave to accumulate), the rest mostly waves played without their rules.
+- **Not fixed:** cracked board positions (碎裂) read as `?` cells; 五屬盾 needs all five colours in the first wave and 7 of 74 turns could not (reshuffle); unknown screens still stop the run.
+- **Enforced by:** [code] `loadStage`, `expandSkills`, `parseEnemyCard`, `battleLoop` wave cap; [test] `test/tos-stageinfo.test.mjs`.
+
+### P32: ≥N連擊盾 was solved as "N combos in total", but damage needs N in the first wave (2026-12-18)
+
+- **Symptom:** story 7 wave 3 (5連擊盾): turn 5 had 8 combos in total but 3 in the first wave, was logged `satisfied` and did no damage (1 damage per hit); turn 6 had a first wave of 5 and did 9 %. Earlier, a 6-combo shield: first wave 3 of 7 total → 0 %, first wave 6 → 32 %; first wave 5 and 4 of 8 total → 0 %.
+- **Cause:** `parseRules` mapped `≥N連擊盾` and `N連擊(Combo)或以上` to `minCombos` (checked against the whole turn including skyfall). Only 固定N連擊盾 also set `firstCombos`.
+- **Fix:** all three wordings now set `firstCombos` as well, so the solver needs N combos in the first wave (`gs.length >= firstCombos`) and the turn is not marked satisfied otherwise.
+- **Still open:** a few turns with first wave 6 of a 6-combo rule still showed 0 % (hru7t w3 t4, hzeh1 w2 t3): either the predicted first wave differed from the real one (the board read after the drag is the only check) or another shield was active.
+- **Enforced by:** [code] `parseRules`; [test] `test/tos-rules.test.mjs`.
+
+### P33: 起結有序 is drawn as a GO label and red sparks, not as vortex rings (2026-12-18)
+
+- **Symptom:** story 8 boss with 起結有序: `startEnd: None` on every turn, so the drag ignored the rule, three turns did 0 % and the team died (戰鬥失敗, revive prompt).
+- **Cause:** `startend.mjs` looked for a green and a red vortex in the cell corners (written from the wiki text, never calibrated). The real frame (`screenshots/runs/mxsizo2o-f2/startend-w3-t8.png`) marks the start cell with a white **GO** label (green sparks round it) and the end cell with **red sparks** in its corners.
+- **Fix:** `goRedCells`: GO = pure-white pixels (≥ 252) fill ≥ 25 % of the label box and ≤ 6 % of the rest of the cell (GO 39 % / 2 %; a glowing heart orb 17 % / 11 % is rejected); end = bright saturated red corner pixels in ≥ 12 % of samples (17 %; others ≤ 7 %). `startEndCells` tries the vortex style first, then this one. On the real frame it returns start [0,0], end [4,5].
+- **Still open:** calibrated on one frame; the thresholds are strict and anything ambiguous returns null (the next run keeps `startend-w*.png` again). The free-revive prompt (免費復活, no 魔法石) is still declined by the loop; accepting it would give ATK ×8 for the rest of the fight, a decision for the owner.
+- **Enforced by:** [code] `goRedCells`, `pickGoRed`; [test] `test/tos-startend.test.mjs` (a pure case and a synthetic frame).
+
+### P34: boss phases were collapsed, and the pause menu stayed open after the stage-info read (2026-12-18)
+
+- **Symptom:** story 8 boss: the card showed only ▶ 第1階段 / ▶ 第2階段, so 起結有序 (inside the phase) was never read; wave 2 came back with DEF 25 and an unknown rule. After the read the pause menu stayed up and the run stopped on a dim frame ("stuck on dark-wait").
+- **Fix:** `expandSkills` now opens titles for up to 3 rounds (phases, then the skills inside), bottom-up, each title text tapped once (`collapsedTitles` is the pure check: a skill with no text under it, a phase followed by another phase or nothing). `close()` taps 取消 up to 4 times and checks the two blue buttons are gone. Live read of the same boss: 【起結有序】 found, wave 2 全消L, DEF 350,000.
+- **Rejected on the way:** telling ▶ from ▼ by pixels (the arrow centre does not line up with the OCR line centre: top/bottom counts 222/42 for ▶ and 264/10 for ▼, 164/83 for a ▶ in the same frame).
+- **Enforced by:** [code] `expandSkills`, `collapsedTitles`, `close`; [test] `test/tos-stageinfo.test.mjs`.
+
+### P35: an unstable stage read dropped the boss's 起結有序, so the drag ignored GO again (2026-12-18)
+
+- **Symptom:** second attempt at story 8: the stage info was flagged unstable (three scans, 108 s) and still used; the boss came back as "DEF 31, 無技能", wave 3 ran with `rules: {}`, `startEnd: None`, and the drag ignored GO → red sparks. (The first attempt, where the rule was read, followed it: turn 1 start [0,0] end [4,5], drag [0,0] → [4,5].) Turns 2-3 of that first boss had no GO label on the board (second phase), so `None` there was correct.
+- **Cause:** the pause-menu OCR is not stable from scan to scan (wave 2 once gained a ≥5連擊 line, the boss once lost its rule and read DEF 31), and the loop took the last scan.
+- **Fix:** `mergeScans`: numbers by majority among readings with a plausible defence (≥ 1000 and an HP), rules as the union over every scan (a lost real shield costs a fight; an extra one costs a few combos). The event log now carries `stable`. Cache only when two scans agree.
+- **Open:** a union can carry an invented rule; check `stable: false` stages when a wave plays oddly.
+- **Enforced by:** [code] `mergeScans`, `loadStage`; [test] `test/tos-stageinfo.test.mjs`.
+
+## P36 — red-spark end cell missed (sparks scatter along the edge)
+Frame mxsjtlwg-f1: GO found, end sparks spread over the cell edge so corner share was 5-11 % (< RED_MIN). Added `goRingCells`
+fallback: red-bright share of the 22 px outer ring, fire-orb cells skipped, winner >= 3.5 % and >= 1.15x runner-up. Margin is thin (4.0 vs 3.3 %): recalibrate with more frames.
+
+## P37 — pause menu left open, loop tapped empty space until "stuck on enemy-panel"
+Stage-info read took 116 s, returned unstable, menu stayed up; enemy-panel rule matched it and tapped (300,300). Added `pause-menu` rule before it: tap 取消 (790,2160).
+
+## P38 — cache never hit: title key included OCR-garbled episode name
+Key was `第N話` + the name after it ("閱進核心之地戰鬥" / "進核心之地戰鬥了" per run), so every fight re-read the pause menu (2 min) and a resumed mid-boss fight read the boss wrong (no 起結有序). Key is now chapter + `第N話` only. 第八話 entry hand-patched from the pause-menu frame (boss 9,536,740 / 7,648 / 470,000, 起結有序).

@@ -4,9 +4,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { capture as realCapture, ocr as realOcr, meanColor } from './screen.mjs';
+import { capture as realCapture, ocr as realOcr, meanColor, savePng } from './screen.mjs';
 import { tap as realTap, sleep as realSleep } from './touch.mjs';
-import { parseRules } from './rules.mjs';
+import { parseRules, mergeRules } from './rules.mjs';
 import { summarize } from './enemydb.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -32,18 +32,43 @@ export function countPortraits(f, py) {
 }
 
 // Pure: OCR text of one enemy card -> numbers, skills and a plain summary. Numbers come in the order HP, attack, defence.
+// Stat numbers of one OCR pass. Comma-grouped numbers are stats; digits in a name (武裝機體序號5213) never have commas, so
+// they only count when fewer than three grouped numbers exist (a stat under 1,000 has no comma).
+const statNums = pass => {
+  const body = pass.replace(/^.*?CD\s*\d+/i, ' ').replace(/CD\s*\d+/gi, ' ');
+  const grouped = [...body.matchAll(/\d{1,3}(?:,\d{3})+/g)].map(m => +m[0].replace(/,/g, ''));
+  return grouped.length >= 3 ? grouped : [...pass.replace(/CD\s*\d+/gi, ' ').matchAll(/\d{1,3}(?:,\d{3})+|\d{2,}/g)].map(m => +m[0].replace(/,/g, ''));
+};
 export function parseEnemyCard(text) {
   const cd = text.match(/CD\s*(\d+)/i);
-  // Take CD out and keep the gaps: "CD 2" next to "2,587,360" must not fuse into 22,587,360.
-  const nums = [...text.replace(/CD\s*\d+/gi, ' ').matchAll(/\d{1,3}(?:,\d{3})+|\d{2,}/g)].map(m => +m[0].replace(/,/g, ''));
+  // Each OCR page mode is joined with '|'. Numbers come from ONE pass, never merged. The HP icon often prints as a leading
+  // digit (610,395,140 for 10,395,140): when another pass reads the same HP one digit shorter, that one wins (P26).
+  const passes = text.split('|').map(statNums), full = passes.filter(n => n.length >= 3);
+  let nums = full[0] ?? passes.reduce((best, n) => (n.length > best.length ? n : best), []);
+  if (full.length > 1) { const alt = full.find(n => String(n[0]) === String(nums[0]).slice(1)); if (alt) nums = alt; }
   const rules = parseRules(text.replace(/\s+/g, ''));
-  return { hp: nums[0] ?? null, attack: nums[1] ?? null, defense: nums[2] ?? null, cd: cd ? +cd[1] : null, rules, summary: summarize(rules), text: text.slice(0, 300) };
+  // Two numbers means the HP line was lost, not that HP is the first: "泉湖之鹿CD1 @1,725@5,200" is attack + defence (P26).
+  const [hp, attack, defense] = nums.length === 2 ? [null, nums[0], nums[1]] : nums;
+  return { name: text.split(/CD\s*\d|\s/i)[0].trim() || null, hp: hp ?? null, attack: attack ?? null, defense: defense ?? null, cd: cd ? +cd[1] : null, rules, summary: summarize(rules), text: text.slice(0, 300) };
+}
+
+// The HP icon sometimes OCRs as a leading digit: 迅捷獵犬 read 41,613,810 once and 1,613,810 elsewhere (P26). When the
+// same enemy name has both readings, one equal to the other minus its first digit, keep the shorter one.
+export function fixGluedHp(waves) {
+  const byName = new Map();
+  for (const w of waves) for (const e of w.enemies) if (e.name && e.hp) (byName.get(e.name) ?? byName.set(e.name, new Set()).get(e.name)).add(e.hp);
+  let fixed = 0;
+  for (const w of waves) for (const e of w.enemies) {
+    const s = String(e.hp ?? '');
+    if (s.length > 1 && byName.get(e.name)?.has(+s.slice(1))) { e.hp = +s.slice(1); fixed++; }
+  }
+  return fixed;
 }
 
 // Title key for the cache: chapter + episode names only. The rest of the header (roman numerals, icons) OCRs differently every run.
 export const parseBasic = text => {
   const t = text.replace(/\s+/g, ''), m = t.match(/(\d+)\/(\d+)/);
-  const chapter = t.match(/第[一二三四五六七八九十百\d]+章/)?.[0] ?? '', episode = t.match(/第[一二三四五六七八九十百\d]+話[\u4e00-\u9fff]*/)?.[0] ?? '';
+  const chapter = t.match(/第[一二三四五六七八九十百\d]+章/)?.[0] ?? '', episode = t.match(/第[一二三四五六七八九十百\d]+話/)?.[0] ?? ''   // the name after 話 OCRs differently every run (P38), so it stays out of the key;
   return { current: m ? +m[1] : 1, total: m ? +m[2] : null, title: chapter + episode };
 };
 
@@ -56,20 +81,71 @@ export function openStageDb(file = STAGES_FILE) {
   };
 }
 
+// Pure: the title lines (【skill】 or 第N階段) that are collapsed: a skill with no text right under it, a phase followed by
+// another phase or nothing (an open phase is followed by its own skills).
+export function collapsedTitles(lines) {
+  const kind = l => (/第\s*\d+\s*階段/.test(l.text) ? 'phase' : /【/.test(l.text) ? 'skill' : 'text');
+  const items = [...lines].sort((a, b) => a.center[1] - b.center[1]);
+  return items.map((l, i) => ({ l, i, k: kind(l) }))
+    .filter(({ k, i }) => k !== 'text' && (!items[i + 1] || (k === 'phase' ? kind(items[i + 1]) === 'phase' : kind(items[i + 1]) !== 'text')))   // an open phase shows its own skills right under it
+    .map(({ l }) => l).sort((a, b) => b.center[1] - a.center[1]);
+}
+
+// Merge several scans of the same stage. Numbers: the most common (hp, attack, defence) triple among the readings with a
+// plausible defence (a read of "DEF 31" or "HP 5,213" is OCR noise). Rules: the UNION over scans, because OCR loses a rule
+// far more often than it invents one, and ignoring a real shield costs a whole fight while an extra one costs a few combos.
+export function mergeScans(scans) {
+  return scans[0].map((w, wi) => ({
+    enemies: w.enemies.map((e, ei) => {
+      const cands = scans.map(sc => sc[wi]?.enemies[ei]).filter(Boolean);
+      const key = c => `${c.hp}|${c.attack}|${c.defense}`;
+      const ok = cands.filter(c => c.hp && c.defense >= 1000);
+      const pool = ok.length ? ok : cands;
+      const count = new Map(); for (const c of pool) count.set(key(c), (count.get(key(c)) ?? 0) + 1);
+      const best = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
+      const chosen = pool.find(c => key(c) === best);
+      const rules = mergeRules(cands.map(c => c.rules));
+      return { ...chosen, rules, summary: summarize(rules) };
+    }),
+  }));
+}
+
 // One pass through the pause menu. io: { capture, tap, ocr, sleep, db } (all injectable for tests).
 // Returns { title, current, total, waves: [{ enemies: [card] }], cached, ms }, or null when the menu did not read.
 export async function loadStage(io = {}) {
   const { capture = realCapture, tap = realTap, ocr = realOcr, sleep = realSleep, db = openStageDb() } = io;
+  const debugDir = 'debugDir' in io ? io.debugDir : join(here, 'screenshots', 'stageinfo');
+  if (debugDir) mkdirSync(debugDir, { recursive: true });
   const t0 = Date.now();
   const pass = (f, rect, psm) => ocr(f, rect, { psm }).map(l => l.text).join(' ');
   // One OCR pass is enough when the card says 沒有技能; a card with skills may carry icon lines that one page mode drops
   // (P16), so those get all three modes. Never trust a single pass for "no rules" without that phrase.
   const read = (f, rect) => {
     let text = pass(f, rect, 6);
-    if (!/沒有技能/.test(text.replace(/\s+/g, ''))) text += '|' + [4, 11].map(psm => pass(f, rect, psm)).join('|');
+    // Always a second pass (psm 11): the HP line is the one a single pass drops or glues an icon digit onto, and the
+    // glue fix in parseEnemyCard needs another reading to compare. Cards with skills (or too few numbers) get psm 4 too.
+    text += '|' + pass(f, rect, 11);
+    if (!/沒有技能/.test(text.replace(/\s+/g, '')) || statNums(text.split('|')[0]).length < 3) text += '|' + pass(f, rect, 4);
     return text;
   };
-  const close = async () => { tap(...CLOSE); await sleep(300); };
+  // Skill lines (▶ 【title】) and boss phases (▶ 第N階段) are collapsed until tapped; the numbers (6 combos, GO cell) live
+  // underneath, and a phase holds collapsed skills of its own. Up to 3 rounds, bottom-up so lines above do not move; a
+  // title text is tapped once only, so an open section can never be closed by a second tap.
+  const expandSkills = async (f, rect) => {
+    const seen = new Set();
+    let tapped = 0;
+    for (let round = 0; round < 3; round++) {
+      const lines = ocr(f, rect, { psm: 6 }).filter(l => l.center && l.center[0] < 760);
+      const todo = collapsedTitles(lines).filter(t => !seen.has(t.text));
+      if (!todo.length) break;
+      for (const t of todo) { seen.add(t.text); tap(112, t.center[1]); tapped++; await sleep(200); }
+      await sleep(250); f = capture();
+    }
+    return f;
+  };
+  // Is the settings menu still up? Its two blue buttons (離開戰鬥 / 取消) sit at y 2100-2220; the board never has them.
+  const menuUp = f => { const [r, , b] = meanColor(f, [150, 2120, 300, 80]); return b - r > 40; };
+  const close = async () => { for (let k = 0; k < 4; k++) { tap(...CLOSE); await sleep(400); if (!menuUp(capture())) return; } };
   tap(...GEAR); await sleep(500);
   tap(...TAB_BASIC); await sleep(300);   // the menu reopens on the tab used last, so always go to 基本資訊 first
   const basic = parseBasic(ocr(capture(), BASIC_RECT, { psm: 6 }).map(l => l.text).join(''));
@@ -78,21 +154,37 @@ export async function loadStage(io = {}) {
   if (hit && hit.total === basic.total) { await close(); return { ...hit, current: basic.current, cached: true, ms: Date.now() - t0 }; }
   tap(...TAB_STAGE); await sleep(400);
   let open = basic.current - 1;
-  const waves = [];
-  for (let i = 0; i < basic.total; i++) {
-    if (i !== open) { tap(540, headerY(i, open)); open = i; await sleep(350); }
-    let f = capture();
-    const py = headerY(i, open) + PORTRAIT_DY, n = countPortraits(f, py), xs = portraitXs(n);
-    const enemies = [];
-    for (let j = 0; j < n; j++) {
-      if (j > 0) { tap(xs[j], py); await sleep(250); f = capture(); }
-      enemies.push(parseEnemyCard(read(f, detailRect(open))));
+  // One full pass over every wave. OCR on this screen is not stable from run to run (a boss read right once and as
+  // "無技能" with another HP the next time, 2026-12-18), so a result counts only when two passes agree.
+  const scanOnce = async () => {
+    const waves = [];
+    for (let i = 0; i < basic.total; i++) {
+      if (i !== open) { tap(540, headerY(i, open)); open = i; await sleep(350); }
+      // The accordion animates (about 1 s for a 924 px block): poll until the portraits are drawn instead of trusting one frame.
+      const py = headerY(i, open) + PORTRAIT_DY;
+      let f = capture(), n = countPortraits(f, py);
+      for (let k = 0; k < 8 && !n; k++) { await sleep(250); f = capture(); n = countPortraits(f, py); }
+      if (!n && debugDir) { try { savePng(f, join(debugDir, `stageinfo-wave${i + 1}-${Date.now()}.png`)); } catch {} }
+      const xs = portraitXs(n);
+      const enemies = [];
+      for (let j = 0; j < n; j++) {
+        if (j > 0) { tap(xs[j], py); await sleep(250); f = capture(); }
+        f = await expandSkills(f, detailRect(open));
+        enemies.push(parseEnemyCard(read(f, detailRect(open))));
+      }
+      waves.push({ enemies });
     }
-    waves.push({ enemies });
-  }
+    fixGluedHp(waves);
+    return waves;
+  };
+  const sig = ws => JSON.stringify(ws.map(w => w.enemies.map(e => [e.hp, e.attack, e.defense, { ...e.rules, unknown: e.rules.unknown.length }])));
+  const scans = [await scanOnce()];
+  let stable = false;
+  for (let k = 1; k < 3 && !stable; k++) { scans.push(await scanOnce()); stable = sig(scans[k]) === sig(scans[k - 1]); }
+  const waves = mergeScans(scans);
   await close();
-  const stage = { title: basic.title, total: basic.total, waves };
+  const stage = { title: basic.title, total: basic.total, waves, stable };
   // Only cache a read where every wave had enemies and no rule text was unrecognised: a bad read must not stick.
-  if (basic.title && waves.every(w => w.enemies.length && w.enemies.every(e => !e.rules.unknown.length && e.hp))) db.put(basic.title, stage);
+  if (stable && basic.title && waves.every(w => w.enemies.length && w.enemies.every(e => !e.rules.unknown.length && e.hp))) db.put(basic.title, stage);
   return { ...stage, current: basic.current, cached: false, ms: Date.now() - t0 };
 }

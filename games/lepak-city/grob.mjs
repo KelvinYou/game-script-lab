@@ -1,7 +1,7 @@
 // Grob Rider loop: take the shortest delivery job, walk it with the job's GPS, repeat. Money only comes from the game's own pay.
 // usage: node grob.mjs [jobs=3] [maxKm=6]
 // Pitfalls applied: P22 (mouse input), P23/P20 (stuck → lateral detours), P24 (never touch the tracker during a job), P25 (player detection in nav).
-import { connect, tap, sleep, status, toasts } from './lib.mjs';
+import { connect, tap, sleep, status, toasts, lockPhone } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const ESC = process.argv[2] === 'escape';
 const JOBS = ESC ? 0 : +(process.argv[2] || 3), MAXKM = +(process.argv[3] || 6);
 
+lockPhone();
 const c = await connect();
 const wsUrl = async () => (await (await fetch('http://localhost:9333/json')).json()).find(p => /mylepakcity/.test(p.url)).webSocketDebuggerUrl;
 const nav = async (stop, secs, target) => {

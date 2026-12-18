@@ -34,9 +34,17 @@ function advance() {
   }
 }
 
-globalThis.WebSocket = class {
+// Like the real WebSocket: both addEventListener (shared/cdp.mjs) and onopen/onmessage work.
+globalThis.WebSocket = class extends EventTarget {
   constructor() {
-    queueMicrotask(() => this.onopen());
+    super();
+    queueMicrotask(() => this.emit('open', {}));
+  }
+
+  emit(type, props) {
+    const event = Object.assign(new Event(type), props);
+    this.dispatchEvent(event);
+    this[`on${type}`]?.(event);
   }
 
   send(message) {
@@ -57,7 +65,7 @@ globalThis.WebSocket = class {
         direction = [(83 - params.x) / 50, (316 - params.y) / 50];
       }
     }
-    queueMicrotask(() => this.onmessage({ data: JSON.stringify({ id, result: { result: { value } } }) }));
+    queueMicrotask(() => this.emit('message', { data: JSON.stringify({ id, result: { result: { value } } }) }));
   }
 
   close() {}

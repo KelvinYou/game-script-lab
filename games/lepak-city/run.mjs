@@ -6,7 +6,7 @@
 //   node run.mjs walk [stopDist] [timeoutSec]      (turns quest GPS on first)
 //   node run.mjs drive [stopDist] [timeoutSec] [maxThrottle]
 //   node run.mjs toasts [n]
-import { connect, wakePhone, status, diff, toasts, tap, gpsOn, press } from './lib.mjs';
+import { connect, wakePhone, status, diff, toasts, tap, gpsOn, press, lockPhone } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +27,7 @@ if (!['status', 'toasts', 'tap', 'gps', 'key', 'walk', 'drive', 'wake'].includes
   process.exit(1);
 }
 if (cmd === 'wake') { console.log(await wakePhone()); process.exit(0); }   // P29
+if (['tap', 'gps', 'key', 'walk', 'drive'].includes(cmd)) lockPhone();   // status and toasts only read
 const c = await connect();
 const nT = (await toasts(c)).length;
 const before = await status(c);

@@ -7,3 +7,13 @@ runlog.jsonl
 output/
 screenshots/
 vendor/
+.run-*.lock
+
+# plants-vs-zombies
+__pycache__/
+games/plants-vs-zombies/sim/.venv/
+games/plants-vs-zombies/sim/models/
+games/plants-vs-zombies/sim/logs/
+games/plants-vs-zombies/sim/.pytest_cache/
+games/plants-vs-zombies/page/replays.json
+games/plants-vs-zombies/runlog.jsonl

@@ -30,6 +30,7 @@ Every call appends a record to `runlog.jsonl`. If a call prints `⚠ INCIDENT`, 
 
 - `LEPAK_SERIAL`: select one device from `adb devices` when several are connected.
 - `LEPAK_WIFI`: optional `<phone-ip>:5555` fallback, after you set up wireless ADB. No device address is built in.
+- `tap`, `gps`, `key`, `walk`, `drive`, `grob.mjs` and `roti.mjs` hold the per-phone lock (`shared/lock.mjs`), so they refuse to start while a Tower of Saviors run or another Lepak command is driving the same phone. `status` and `toasts` only read and skip it.
 - `LEPAK_KEEPGPS`: keep the current delivery route instead of selecting the quest route.
 - `LEPAK_TARGET`: optional game-world `x,z` navigation target.
 - `LEPAK_NO_WAKE`: set to `1` to stop the adapter waking the phone and tapping through the welcome screen.
@@ -39,7 +40,7 @@ Every call appends a record to `runlog.jsonl`. If a call prints `⚠ INCIDENT`, 
 ## Experiment tools
 
 - `npm run summary [runlog.jsonl]`: incidents, HP loss and money per day. Incident detection only exists in later runlog records, so compare days after it was added.
-- `npm run pitfalls`: lists how each pitfall is enforced and which rules still live only in text. `npm test` fails if an entry has no `Enforced by:` tag.
+- `npm run pitfalls`: lists how each pitfall is enforced, for every game, and which rules still live only in text. `npm test` fails if an entry has no `Enforced by:` tag.
 
 ## Advanced experiments
 

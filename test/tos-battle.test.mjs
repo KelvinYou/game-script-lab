@@ -96,6 +96,7 @@ test('battleLoop stops for a human on start/end or shape rules without dragging'
     capture: () => 0, read: () => 'WFEWFELDHLDHFEWFEWDHLDHLEWFEWF', hp: () => ({ px: 600, bars: [{ x0: 200, y: 898, len: 600 }] }), team: () => 1, ...c,
     touch: { drag: async () => { dragged = true; return {}; } },
     readRules: async () => ({ rules: { clear: [], avoid: [], minCombos: 0, plus: false, attrs: 0, startEnd: true, shape: false, ignore: false, accum: null, unknown: [] } }),
+    startEndCells: () => null,   // no vortex found on this frame
     satisfied: () => true, buildBonus: () => () => 0, log: () => {},
   });
   assert.match(r.stop, /start\/end/);

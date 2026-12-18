@@ -3,14 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { summarize, parseRunlog } from '../games/lepak-city/summary.mjs';
-import { parsePitfalls, audit } from '../games/lepak-city/pitfalls-audit.mjs';
-
-test('every real pitfall declares how it is enforced', () => {
-  const md = readFileSync(fileURLToPath(new URL('../games/lepak-city/PITFALLS.md', import.meta.url)), 'utf8');
-  const r = audit(parsePitfalls(md));
-  assert.ok(r.total >= 28);
-  assert.deepEqual(r.missing.map(e => e.id), [], 'add an "Enforced by:" line with [code]/[test]/[text]/[note]');
-});
+import { parsePitfalls, audit } from '../shared/pitfalls-audit.mjs';
 
 test('audit parses tags and flags untagged entries', () => {
   const md = '### P1: a (2026-12-11)\n- **Enforced by:** [code] x. [text] y.\n\n### P2: b\n- **Fix:** z\n';

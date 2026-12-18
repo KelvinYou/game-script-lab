@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fromGrid, toGrid, move, isOver, legalMoves } from '../games/2048/engine.mjs';
 import { strategies, makeRng } from '../games/2048/strategy.mjs';
 import { verifyMove, parseSeeds } from '../games/2048/run.mjs';
-import { findChrome } from '../games/2048/browser.mjs';
+import { findChrome } from '../shared/browser.mjs';
 
 const slide = (grid, dir) => toGrid(move(fromGrid(grid), dir).rows);
 
@@ -15,6 +18,16 @@ test('engine merges once per pair, toward the move direction', () => {
   assert.deepEqual(slide([[2, 2, 2, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], 'right')[0], [0, 0, 2, 4]);
   assert.deepEqual(slide([[2, 0, 0, 0], [2, 0, 0, 0], [4, 0, 0, 0], [4, 0, 0, 0]], 'down').map((r) => r[0]), [0, 0, 4, 8]);
   assert.deepEqual(slide([[2, 0, 0, 0], [2, 0, 0, 0], [4, 0, 0, 0], [4, 0, 0, 0]], 'up').map((r) => r[0]), [4, 8, 0, 0]);
+});
+
+test('engine preserves high ranks through vertical and horizontal merges', () => {
+  const grid = [[0, 32768, 0, 0], [0, 32768, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+  const first = move(fromGrid(grid), 'up');
+  assert.equal(first.score, 65536);
+  assert.equal(toGrid(first.rows)[0][1], 65536);
+  const second = move(fromGrid([[65536, 65536, 0, 0], ...grid.slice(1)]), 'left');
+  assert.equal(second.score, 131072);
+  assert.equal(toGrid(second.rows)[0][0], 131072);
 });
 
 test('engine reports score gain and game over', () => {
@@ -52,6 +65,26 @@ test('headless run reaches 128 with no incidents', { skip: !findChrome() && 'no 
   const out = JSON.parse(r.stdout);
   assert.equal(out.reachedTarget, true);
   assert.deepEqual(out.incidents, []);
+});
+
+test('train and replay verify a seeded score and undo in the browser', { skip: !findChrome() && 'no Chromium' }, () => {
+  const entry = fileURLToPath(new URL('../run.mjs', import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), '2048-replay-'));
+  try {
+    const file = join(dir, 'replay.json');
+    const train = spawnSync(process.execPath, [entry, '2048', 'train', '--seeds', '1-2', '--width', '4', '--max-moves', '100', '--out', file], { encoding: 'utf8', timeout: 60000 });
+    assert.equal(train.status, 0, train.stderr);
+    const winner = JSON.parse(train.stdout);
+    assert.equal(winner.score, Math.max(...winner.trials.map((trial) => trial.score)));
+    const replay = spawnSync(process.execPath, [entry, '2048', 'replay', '--file', file], { encoding: 'utf8', timeout: 60000 });
+    assert.equal(replay.status, 0, replay.stderr);
+    const verified = JSON.parse(replay.stdout);
+    assert.equal(verified.score, winner.score);
+    assert.equal(verified.moves, 100);
+    assert.deepEqual(verified.grid, winner.grid);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 import { parseVisionReply, compareBoards } from '../games/2048/vision.mjs';

@@ -1,16 +1,17 @@
 {
  "version": 1,
  "stages": {
-  "第一章第六話召喚師的資格戰鬥": {
-   "title": "第一章第六話召喚師的資格戰鬥",
-   "total": 4,
+  "第八話": {
+   "title": "第八話",
+   "total": 3,
    "waves": [
     {
      "enemies": [
       {
-       "hp": 2587360,
-       "attack": 3920,
-       "defense": 65000,
+       "name": "部件‧.大炮",
+       "hp": 7391350,
+       "attack": 5138,
+       "defense": 190000,
        "cd": 2,
        "rules": {
         "clear": [],
@@ -24,17 +25,24 @@
         "shape": false,
         "ignore": false,
         "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
         "unknown": []
        },
        "summary": [
         "無技能"
        ],
-       "text": "瀧甲女兵CD2 @2,587,360%3,920@65,000 沒有技能"
+       "text": "部件‧.大炮CD2 A7,391,350&5,138®190,000 當首次受到敵人攻擊時,隨機將1橫行的符石轉化為火 符石;第2次受到敵人攻擊時,隨機將1直行的符石轉 化為火符石。以上攻擊循環周而復始|aBtt+ G2 & 4 7,391,350 5,138 e 190,000 當首次受到敵人攻擊時,隨機將1橫行的符石轉化為火 FH>第2次受到敵人攻擊時,隨機將1直行的符石轉 化為火符石。以上攻擊循環周而復始|部件‧.大炮CD2 A7,391,350&5,138®190,000 當首次受到敵人攻擊時,隨機將1橫行的符石轉化為火 符石;第2次受到敵人攻擊時,隨機將1直行的符石轉 化為火符石。以"
       },
       {
-       "hp": 2672750,
-       "attack": 3904,
-       "defense": 66000,
+       "name": "部件‧.大炮",
+       "hp": 7391350,
+       "attack": 5138,
+       "defense": 190000,
        "cd": 2,
        "rules": {
         "clear": [],
@@ -48,24 +56,33 @@
         "shape": false,
         "ignore": false,
         "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
         "unknown": []
        },
        "summary": [
         "無技能"
        ],
-       "text": "劍輝騎軍CD2 鑣2,672,7503,904@66,000 沒有技能"
+       "text": "部件‧.大炮CD2(3) A7,391,350&5,138®190,000 當首次受到敵人攻擊時,隨機將1直行的符石轉化為火 符石;第2次受到敵人攻擊時,隨機將1橫行的符石轉 化為火符石。以上攻擊循環周而復始|+ CD2(3) & 4 7,391,350 5,138 e 190,000 當首次受到敵人攻擊時,隨機將1直行的符石轉化為火 符石;第2次受到敵人攻擊時,隨機將1橫行的符石轉 化為火符石。以上攻擊循環周而復始|部件‧.大炮CD2(3) A7,391,350&5,138®190,000 當首次受到敵人攻擊時,隨機將1直行的符石轉化為火 符石;第2次受到敵人攻擊時,隨機將1橫行的符石轉 化"
       }
      ]
     },
     {
      "enemies": [
       {
-       "hp": 2672750,
-       "attack": 3904,
-       "defense": 66000,
-       "cd": 2,
+       "name": "幽附鋼刀.巴風特",
+       "hp": 10436230,
+       "attack": 3970,
+       "defense": 350000,
+       "cd": null,
        "rules": {
-        "clear": [],
+        "clear": [
+         "L"
+        ],
         "avoid": [],
         "minCombos": 0,
         "plus": false,
@@ -76,193 +93,28 @@
         "shape": false,
         "ignore": false,
         "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
         "unknown": []
        },
        "summary": [
-        "無技能"
+        "全消L"
        ],
-       "text": "劍輝騎軍CD2 @2,672,7503,904@66,000 沒有技能"
-      },
-      {
-       "hp": 1395420,
-       "attack": 1578,
-       "defense": 45000,
-       "cd": 1,
-       "rules": {
-        "clear": [],
-        "avoid": [],
-        "minCombos": 0,
-        "plus": false,
-        "plusColor": null,
-        "minOrbs": [],
-        "attrs": 0,
-        "startEnd": false,
-        "shape": false,
-        "ignore": false,
-        "accum": null,
-        "unknown": []
-       },
-       "summary": [
-        "無技能"
-       ],
-       "text": "REEFCD1 @1,395,420&1,578@45,000 沒有技能"
-      },
-      {
-       "hp": 1395420,
-       "attack": 1578,
-       "defense": 45000,
-       "cd": 1,
-       "rules": {
-        "clear": [],
-        "avoid": [],
-        "minCombos": 0,
-        "plus": false,
-        "plusColor": null,
-        "minOrbs": [],
-        "attrs": 0,
-        "startEnd": false,
-        "shape": false,
-        "ignore": false,
-        "accum": null,
-        "unknown": []
-       },
-       "summary": [
-        "無技能"
-       ],
-       "text": "REEFCD1 @1,395,420&1,578@45,000 沒有技能"
+       "text": "幽附鋼刀.巴風特 @10,436,230%3,970@350,000 >【全消光盾】 >(25連擊盾-追擊】說|幽附鋼刀.巴風特 CO 4 10,436,230 說 3,970 350,000 >【全消光盾】 二 >»[25連擊盾-追擊】 COM 25|幽附鋼刀.巴風特 @10,436,230 >【全消光盾】 3,970 >»[25連擊盾-追擊】 350,000"
       }
      ]
     },
     {
      "enemies": [
       {
-       "hp": 1395420,
-       "attack": 1578,
-       "defense": 45000,
-       "cd": 1,
-       "rules": {
-        "clear": [],
-        "avoid": [],
-        "minCombos": 0,
-        "plus": false,
-        "plusColor": null,
-        "minOrbs": [],
-        "attrs": 0,
-        "startEnd": false,
-        "shape": false,
-        "ignore": false,
-        "accum": null,
-        "unknown": []
-       },
-       "summary": [
-        "無技能"
-       ],
-       "text": "鱗舞拳手CD1 @1,395,420&1,578@45,000 沒有技能"
-      },
-      {
-       "hp": 2672750,
-       "attack": 3904,
-       "defense": 66000,
-       "cd": 2,
-       "rules": {
-        "clear": [],
-        "avoid": [],
-        "minCombos": 0,
-        "plus": false,
-        "plusColor": null,
-        "minOrbs": [],
-        "attrs": 0,
-        "startEnd": false,
-        "shape": false,
-        "ignore": false,
-        "accum": null,
-        "unknown": []
-       },
-       "summary": [
-        "無技能"
-       ],
-       "text": "劍輝騎軍CD2 @2,672,750&3,904@66,000 沒有技能"
-      },
-      {
-       "hp": 3036970,
-       "attack": 3873,
-       "defense": 71000,
-       "cd": 2,
-       "rules": {
-        "clear": [],
-        "avoid": [],
-        "minCombos": 0,
-        "plus": false,
-        "plusColor": null,
-        "minOrbs": [],
-        "attrs": 0,
-        "startEnd": false,
-        "shape": false,
-        "ignore": false,
-        "accum": null,
-        "unknown": []
-       },
-       "summary": [
-        "無技能"
-       ],
-       "text": "槍獵衝鋒CD2 @3,036,970&3,873@71,000 沒有技能"
-      }
-     ]
-    },
-    {
-     "enemies": [
-      {
-       "hp": 2672750,
-       "attack": 3904,
-       "defense": 66000,
-       "cd": 2,
-       "rules": {
-        "clear": [],
-        "avoid": [],
-        "minCombos": 0,
-        "plus": false,
-        "plusColor": null,
-        "minOrbs": [],
-        "attrs": 0,
-        "startEnd": false,
-        "shape": false,
-        "ignore": false,
-        "accum": null,
-        "unknown": []
-       },
-       "summary": [
-        "無技能"
-       ],
-       "text": "劍輝騎軍CD2 @2,672,7503,904@66,000 沒有技能"
-      },
-      {
-       "hp": 1395420,
-       "attack": 1578,
-       "defense": 45000,
-       "cd": 1,
-       "rules": {
-        "clear": [],
-        "avoid": [],
-        "minCombos": 0,
-        "plus": false,
-        "plusColor": null,
-        "minOrbs": [],
-        "attrs": 0,
-        "startEnd": false,
-        "shape": false,
-        "ignore": false,
-        "accum": null,
-        "unknown": []
-       },
-       "summary": [
-        "無技能"
-       ],
-       "text": "CcD1 @1,395,420&1,578@45,000 沒有技能"
-      },
-      {
-       "hp": 3036970,
-       "attack": 3873,
-       "defense": 71000,
+       "name": "猛鐮行軍‧機械螞蟻G2",
+       "hp": 9536740,
+       "attack": 7648,
+       "defense": 470000,
        "cd": null,
        "rules": {
         "clear": [],
@@ -272,20 +124,203 @@
         "plusColor": null,
         "minOrbs": [],
         "attrs": 0,
+        "startEnd": true,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
+        "unknown": []
+       },
+       "summary": [
+        "起結有序"
+       ],
+       "text": "猛鐮行軍‧機械螞蟻G2 67,648@470,000 第1階段 >【起結有序】% >【減傷抗性-消水符石減少抗性】 >第2階段|猛鐮行軍‧機械螞蟻 Eb2: S 4 9,536,740 7,648 全 470,000 第1階段 me >【起結有序】 減傷抗性-消水符石減少抗性】 第2階段|猛鐮行軍+機械螞蟻GD2 @9,536,7407,648@470,000 了1階段 >【起結有序】給 >【減傷抗性-消水符石減少抗性】@ 第2階段"
+      }
+     ]
+    }
+   ],
+   "stable": true
+  },
+  "第九話": {
+   "title": "第九話",
+   "total": 3,
+   "waves": [
+    {
+     "enemies": [
+      {
+       "name": "HEBBREC",
+       "hp": 2212060,
+       "attack": 1454,
+       "defense": 5800,
+       "cd": 1,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
         "startEnd": false,
         "shape": false,
         "ignore": false,
         "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
         "unknown": []
        },
        "summary": [
         "無技能"
        ],
-       "text": "槍狠衝鋒GD2 @3,036,9703,873@71,000 沒有技能"
+       "text": "HEBBRECcD1 @1,454@5,800 沒有技能|輝吊機 (Da 4 2,212,060 & 1,454 e 5,800 沒有技能|HEBBRECcD1 @1,454@5,800 沒有技能"
+      },
+      {
+       "name": null,
+       "hp": 1672870,
+       "attack": 1618,
+       "defense": 5300,
+       "cd": 1,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "CD1 @1,672,870&1,618@5,300 沒有技能|Gb1 4 1,672,870 說 1,618 鄧 5,300 沒有技能"
+      }
+     ]
+    },
+    {
+     "enemies": [
+      {
+       "name": "RES",
+       "hp": 2562170,
+       "attack": 3079,
+       "defense": 8800,
+       "cd": 2,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "RESCD2 @2,562,170圖3,079@8,800 沒有技能|夜丑機心 CD2 4 2,562,170 & 3,079 全 8,800 沒有技能"
+      },
+      {
+       "name": "樹極機",
+       "hp": 2752820,
+       "attack": 2825,
+       "defense": 7200,
+       "cd": 2,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
+        "unknown": []
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "樹極機CD2 @=2,752,820&2,825@7,200 沒有技能|樹極機 4 說 e 2,752,820 2,825 7,200 沒有技能"
+      }
+     ]
+    },
+    {
+     "enemies": [
+      {
+       "name": "亡命燭火+比夫隆",
+       "hp": 7276,
+       "attack": 380000,
+       "defense": 100,
+       "cd": 2,
+       "rules": {
+        "clear": [],
+        "avoid": [
+         "D"
+        ],
+        "minCombos": 0,
+        "plus": false,
+        "plusColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
+        "unknown": []
+       },
+       "summary": [
+        "首消不可D"
+       ],
+       "text": "亡命燭火+比夫隆cD2 7,276@380,000 GAS)ni ‧隨機霧化4個位置 Y【反首消暗符石盾-反擊】« 首批消除暗符石及擊中敵人: 敵人反擊 >自身100%攻擊傷害|光人+ Eb2 4 10,465,870 7,276 e 380,000 GA) ‧隨機霧化4個位置 VY【反首消暗符石盾-反擊】 % 首批消除暗符石及擊中敵人: 敵人反擊 =>BS100%攻擊傷害|亡命燭火‧比夫隆CD2 610,465,8707,276@380,000 vGk)ni 隨機霧化4個位軒 了【反首消暗符石盾-反擊】% 首批消除暗符石及擊中敵人: @敵人承受傷害變為1 @敵人反擊 >BS100%攻擊傷害"
       }
      ]
     }
-   ]
+   ],
+   "stable": true
   }
  }
 }

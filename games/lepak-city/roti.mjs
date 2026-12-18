@@ -2,8 +2,9 @@
 // The game's internal state is closed on the public site, so this only looks at what is drawn, like a player would.
 // Anti-macro note: the server flags shifts that are nearly all PERFECT, so we aim anywhere in the green, not the centre.
 // usage: node roti.mjs   (the "Work a shift: Roti Canai Challenge" prompt must be on screen)
-import { connect, tap, sleep, waitFor, status } from './lib.mjs';
+import { connect, tap, sleep, waitFor, status, lockPhone } from './lib.mjs';
 
+lockPhone();
 const c = await connect();
 const KEYS = [['ArrowLeft', 37], ['ArrowUp', 38], ['ArrowRight', 39]];
 // tap the on-screen pad (← ↑ →) under the canvas with a CDP touch: what a phone player does

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { adb } from './touch.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -19,7 +19,14 @@ export function parseRaw(buf) {
   if (head !== 12 && head !== 16) throw new Error(`screencap size mismatch: ${buf.length} bytes for ${w}x${h}`);
   return { w, h, px: buf.subarray(head) };
 }
+// Capture source: `screencap` by default; useVideo() swaps in the scrcpy stream (video.mjs, P24). A stream that
+// fails falls back to screencap for the rest of the run, once, with a note on stderr.
+let source = null;
+export const useVideo = v => { source = v; };
 export function capture() {
+  if (source) {
+    try { return source.capture(); } catch (e) { process.stderr.write(`video capture failed, back to screencap: ${e.message}\n`); try { source.close(); } catch {} source = null; }
+  }
   return parseRaw(adb.raw('exec-out', 'screencap'));
 }
 
@@ -82,6 +89,40 @@ export function encodePng(f, rect, scale = 1, { light = 0 } = {}) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 export function savePng(f, file, rect, scale = 1, opts) { writeFileSync(file, encodePng(f, rect, scale, opts)); return file; }
+
+// Read a saved PNG back into a frame (8-bit RGB or RGBA, any filter), nearest-neighbour scaled to width `toW`, so
+// rules written for the 1080x2340 screen can be replayed on half- and quarter-size evidence shots (replay.mjs).
+export function decodePng(buf, toW = 1080) {
+  let pos = 8, w = 0, h = 0, bpp = 0;
+  const idat = [];
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos), type = buf.toString('latin1', pos + 4, pos + 8), data = buf.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      w = data.readUInt32BE(0); h = data.readUInt32BE(4);
+      if (data[8] !== 8 || (data[9] !== 2 && data[9] !== 6) || data[12]) throw new Error('only 8-bit RGB/RGBA non-interlaced PNG');
+      bpp = data[9] === 6 ? 4 : 3;
+    } else if (type === 'IDAT') idat.push(data);
+    pos += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat)), stride = w * bpp;
+  const img = Buffer.alloc(stride * h);
+  for (let y = 0; y < h; y++) {
+    const ft = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= bpp ? img[dst + x - bpp] : 0, b = y ? img[dst - stride + x] : 0, c = x >= bpp && y ? img[dst - stride + x - bpp] : 0;
+      let p = raw[src + x];
+      if (ft === 1) p += a; else if (ft === 2) p += b; else if (ft === 3) p += (a + b) >> 1;
+      else if (ft === 4) { const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c); p += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      img[dst + x] = p & 255;
+    }
+  }
+  const k = w / toW, H = Math.round(h / k), px = Buffer.alloc(toW * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < toW; x++) {
+    const s = (Math.min(h - 1, Math.floor(y * k)) * w + Math.min(w - 1, Math.floor(x * k))) * bpp, d = (y * toW + x) * 4;
+    px[d] = img[s]; px[d + 1] = img[s + 1]; px[d + 2] = img[s + 2]; px[d + 3] = 255;
+  }
+  return { w: toW, h: H, px };
+}
 
 // OCR a rectangle. Returns text lines with boxes in screen pixels.
 export function ocr(f, rect, { psm = 11, light = 0, lang = 'chi_tra+eng', whitelist = null } = {}) {

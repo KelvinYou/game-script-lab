@@ -1,8 +1,12 @@
 // Shared helpers for the Lepak City bot. Read-only on game state; all input is touch/tap like a finger.
 // See PITFALLS.md for why each helper exists.
-import { execFileSync } from 'node:child_process';
+import { createAdb } from '../../shared/adb.mjs';
+import { openCdp, cdpClient } from '../../shared/cdp.mjs';
+import { acquire, lockFile, deviceId } from '../../shared/lock.mjs';
 
 export const WS_PORT = 9333;   // P1: 9222 is taken on the Mac
+// nav.mjs and drive.mjs run as child processes with their own socket: same client, same deadline
+export const socketClient = ws => cdpClient(ws, { hint: CDP_HINT });
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const joystickBounds = `(()=>{
   const stick=document.querySelector('#stick');
@@ -12,35 +16,22 @@ export const joystickBounds = `(()=>{
   return stick.contains(document.elementFromPoint(x,y)) ? [x,y,Math.min(b.width,b.height)/2-5] : null;
 })()`;
 
-const rawAdb = args => execFileSync('adb', args, { encoding: 'utf8' });
-// P13: USB and Wi-Fi (adb tcpip 5555) may both be attached → always pin one serial, USB first, Wi-Fi as fallback
-let SERIAL = process.env.LEPAK_SERIAL || null;
-function pickSerial() {
-  const dev = rawAdb(['devices']).split('\n').slice(1).filter(l => /\tdevice$/.test(l)).map(l => l.split('\t')[0]);
-  if (!dev.length) {
-    const wifi = process.env.LEPAK_WIFI;
-    if (wifi) { try { rawAdb(['connect', wifi]); } catch {} }
-    const again = rawAdb(['devices']).split('\n').slice(1).filter(l => /\tdevice$/.test(l)).map(l => l.split('\t')[0]);
-    if (!again.length) throw new Error('PHONE NOT CONNECTED: no USB or Wi-Fi adb device. Re-plug USB, unlock the phone, accept the USB-debugging prompt.');
-    return again[0];
-  }
-  return dev.find(s => !s.includes(':')) || dev[0];
-}
-export function adb(...args) {
-  if (!SERIAL) SERIAL = pickSerial();
-  try { return rawAdb(['-s', SERIAL, ...args]); }
-  catch (e) { SERIAL = pickSerial(); return rawAdb(['-s', SERIAL, ...args]); }  // link switched mid-run
-}
+// P13: USB and Wi-Fi (adb tcpip 5555) may both be attached → always pin one serial, USB first, Wi-Fi as fallback.
+// Serial pinning, the Wi-Fi fallback and the per-call deadline live in shared/adb.mjs.
+// repickOnError: the link may switch USB ↔ Wi-Fi mid-run.
+export const { adb, serial, repick } = createAdb({ serialEnv: 'LEPAK_SERIAL', wifiEnv: 'LEPAK_WIFI', repickOnError: true });
+// One driving process per phone, shared with every game (Tower of Saviors P26). Read-only commands skip it.
+export const lockPhone = () => acquire(lockFile(deviceId(adb, serial)));
 // P13: fail fast with a clear message, not a fetch stack trace
 export function ensureForward() {
-  SERIAL = pickSerial();
+  repick();
   adb('forward', `tcp:${WS_PORT}`, 'localabstract:chrome_devtools_remote');
 }
 
 // P29: the phone sleeps or locks mid-session and Chrome DevTools disappears with it
 const CHROME = 'com.android.chrome';
 const GAME_URL = 'https://play.mylepakcity.com';
-const CDP_TIMEOUT_MS = 15000;
+export const CDP_HINT = 'the game tab may be in the background (P29)';
 const SCREEN_WAIT_S = 30;   // welcome screen and room picker: how long to wait for the game to become ready
 export function phoneState(powerDump, focusDump) {
   return {
@@ -109,22 +100,8 @@ async function passScreen(c, seen, button) {
 }
 
 export async function connect() {
-  const ws = new WebSocket(await pageWs());
-  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-  let id = 0; const pend = new Map();
-  ws.onmessage = m => { const d = JSON.parse(m.data); if (pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } };
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const i = ++id;
-    const timer = setTimeout(() => { pend.delete(i); reject(new Error(`CDP ${method} timed out after ${CDP_TIMEOUT_MS / 1000} s: the game tab may be in the background (P29)`)); }, CDP_TIMEOUT_MS);
-    pend.set(i, d => { clearTimeout(timer); resolve(d); });
-    ws.send(JSON.stringify({ id: i, method, params }));
-  });
-  const ev = async (expression, awaitPromise = false) => {
-    const d = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise });
-    if (d.result?.exceptionDetails) throw new Error(d.result.exceptionDetails.exception?.description || 'eval error');
-    return d.result?.result?.value;
-  };
-  const c = { ws, send, ev, close: () => ws.close() };
+  const cdp = await openCdp(await pageWs(), { hint: CDP_HINT });
+  const c = { ...cdp, ev: (expression, awaitPromise = false) => cdp.evaluate(expression, { awaitPromise }) };
   await install(c);
   // P29: after a sleep the page reloads to the welcome screen, then the room picker.
   // Quick join only picks a normal room with no fighting players, never a PvP room.
