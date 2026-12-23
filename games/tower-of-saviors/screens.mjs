@@ -325,10 +325,17 @@ export const SCREENS = [
     act: (o, io) => { io.tap(300, 300); return 'close enemy panel'; },
   },
   {
+    id: 'stage-category',
+    // 古神遺跡/大型活動/遺跡特許/育成訓練 tabs: the loop lands here after an event stage. Back to the map (P39).
+    when: o => o.has(/育成訓練/) && o.has(/大型活動|遺跡特許|古神遺跡/),
+    act: (o, io) => { io.tap(105, 370); return 'leave stage categories (back)'; },
+  },
+  {
     id: 'battle-dim',
     // Battle screen with the board dimmed between waves (P28): readBoard refuses it, so wait for the next wave.
     // Heart icon present = still in the fight. After enemy-panel and battle-intro, which dim the board too. Seen on 4 saved frames (1797488093954, 1797488151758, …).
-    when: o => boardDim(o.f) && colorDist(meanColor(o.f, HEART), HEART_RGB) <= 60,
+    // Not the stage-category menu: it is dim with a heart-coloured patch too (stuck there twice, P39).
+    when: o => !o.has(/育成訓練|大型活動|遺跡特許/) && boardDim(o.f) && colorDist(meanColor(o.f, HEART), HEART_RGB) <= 60,
     maxRepeats: 15,
     waitMs: 1000,
     act: () => 'wait (board dimmed between waves)',

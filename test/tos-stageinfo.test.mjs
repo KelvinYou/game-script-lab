@@ -138,7 +138,7 @@ test('battleLoop takes each wave\'s rules from the stage info and never calls re
     capture: () => states[k], read: s => s.b ?? '?'.repeat(30), hp: s => s.hp, team: () => 0.9, now: () => t, sleep: async ms => { t += ms; },
     touch: { drag: async pts => { k++; return { samples: pts.length, ms: 1 }; } },
     readRules: async () => { reads++; return { rules: none }; },
-    loadStage: async () => { stageCalls++; return stage; },
+    loadStage: async o => { if (o?.currentOnly) return { current: 2, total: 2 }; stageCalls++; return stage; },   // the menu says wave 2 after the kill (P55)
     satisfied: () => true, buildBonus: () => () => 0, log: rec => logs.push(rec),
   }, { maxSteps: 6 });
   assert.match(r.stop, /board gone/);
@@ -195,4 +195,26 @@ test('mergeScans: noisy numbers lose to the majority, rules are the union of all
   const e = m[0].enemies[0];
   assert.deepEqual([e.hp, e.attack, e.defense], [9536740, 7648, 470000]);
   assert.equal(e.rules.startEnd, true);
+});
+
+test('HP printed in 億 keeps its unit (P41)', () => {
+  const c = parseEnemyCard('亡命燭火 CD 1 320 億 7,524 7,200,000 【五屬強化盾】');
+  assert.deepEqual([c.hp, c.attack, c.defense], [32000000000, 7524, 7200000]);
+});
+
+test('P63: OCR prints 【 as [ and a no-skill read is never reused', async () => {
+  const { collapsedTitles, cacheable, parseEnemyCard } = await import('../games/tower-of-saviors/stageinfo.mjs');
+  const L = (text, y) => ({ text, center: [300, y] });
+  assert.equal(collapsedTitles([L('>【木符石加護】', 700), L('>[27連击盾】', 800)]).length, 2);
+  const stage = text => ({ waves: [{ enemies: [parseEnemyCard(text)] }] });
+  assert.equal(cacheable(stage('龍CD1 14,200,000 4,395 790,000')), false);
+  assert.equal(cacheable(stage('龍CD1 14,200,000 4,395 790,000 【≥7連擊盾】')), true);
+  assert.equal(parseEnemyCard('龍CD1 14,200,000 4,395 790,000 >[27連击盾】').rules.minCombos, 7);
+});
+
+test('P65: the red phase title read by one OCR mode beats the junk of the other on the same row', async () => {
+  const { mergeLines, collapsedTitles } = await import('../games/tower-of-saviors/stageinfo.mjs');
+  const L = (text, y) => ({ text, center: [300, y] });
+  const lines = mergeLines([L('>1BAER', 1084), L('>第2階段', 1185)], [L('了第1階段', 1090), L('>第2階段', 1185)]);
+  assert.deepEqual(collapsedTitles(lines).map(l => l.text), ['>第2階段', '了第1階段']);
 });

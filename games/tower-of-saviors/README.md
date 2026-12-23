@@ -39,6 +39,10 @@ Path output lists cells as `<row><col>`, both from 0.
 
 `TOS_SERIAL` selects one device from `adb devices` when several are connected; `TOS_WIFI=<phone-ip>:5555` is tried when no device is listed. `auto` and `battle` hold a per-device lock (`shared/lock.mjs`, shared with Lepak City): a second run on the same phone refuses to start (P26). `drag`, `turn`, `battle` and `auto` append to `runlog.jsonl`.
 
+## Unattended run
+
+`sh games/tower-of-saviors/supervise.sh start|stop|status` runs `auto 1500 full` detached. A stuck screen is retried once; any other stop sends a Mac notification (reason in `screenshots/last-stop.txt`). No AI is called while it runs.
+
 ## Battle loop
 
 `battle` (and `auto` when it sees a board) keeps one scrcpy session and repeats: wait until the board and the enemy

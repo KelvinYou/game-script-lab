@@ -38,3 +38,11 @@ test('scoreBoard counts wrong colours apart from unknown cells and skips hidden 
   assert.deepEqual(scoreBoard('FFH?', 'FW?H'), { cells: 3, right: 1, wrong: 1, unknown: 1 });
   assert.deepEqual(scoreBoard('?'.repeat(30), 'F'.repeat(30), true), { cells: 30, right: 0, wrong: 0, unknown: 30 });
 });
+
+test('monochrome orbs are read by symbol shape (P40)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { decodePng } = await import('../games/tower-of-saviors/screen.mjs');
+  const { readBoard } = await import('../games/tower-of-saviors/snap.mjs');
+  const f = decodePng(readFileSync(new URL('../fixtures/tos-gray-board.png', import.meta.url)));
+  assert.equal(readBoard(f, { x: 0, y: 0, cell: 180 }), 'WFLEDWLFFDHEEDWLDHFEHLHFDHHEHD');
+});

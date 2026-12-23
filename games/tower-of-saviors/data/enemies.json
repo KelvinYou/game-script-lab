@@ -894,6 +894,206 @@
    "firstSeen": "2026-12-18T05:56:59.419Z",
    "lastSeen": "2026-12-18T05:56:59.419Z",
    "seen": 1
+  },
+  {
+   "hash": "b69e180c23336acc",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "qopieneS17,862@2,700,000v(2788/8)277328(Combo)或以上才會對敵人造成攻擊傷害||cds4pS17,862@2,700,000vY(27888)277328(Combo)或以上才會對敵人造成攻擊傷害||cds4p說e17,8622,700,000Vv#8)COM277328(Combo)或以上才會對敵人造成攻擊傷害",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-23T04:22:21.806Z",
+   "lastSeen": "2026-12-23T04:22:44.756Z",
+   "seen": 2
+  },
+  {
+   "hash": "ad983927e2c7af14",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [
+     "touch-trap"
+    ],
+    "unknown": []
+   },
+   "text": "2dsSp@|S17,862@2,700,000Vv‧進場時燃燒最左方及最右方直行位置‧每觸被燃燒的位=>扣除召喚師10%6生命力.敵人置身凍結狀態時=>EstFE||OsteensS17,862@2,700,000‧進場時燃燒最左方及最右方直行位置‧每觸碰被燃燒的位置除召喚師10%生命‧敵人置身凍結狀態時=>bak@|||Osteens@|X全17,8622,700,000最右方直行位置‧每觸碰被燃燒的位置除召喚師10%生命‧敵人置身凍結狀態時=>bak",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-23T04:22:21.807Z",
+   "lastSeen": "2026-12-23T04:22:44.756Z",
+   "seen": 2
+  },
+  {
+   "hash": "8d8d09e26133131b",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "plusColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "本9CKcamx-tee@|XS7,524@7,200,000>>&|9C$亡命火.tee©S7,524@7,200,000>【幽閉空間】>(ABLE)&|2Ce-比夫隆@S7,524@7,200,000>【幽閉空間】+>【五屬強化】",
+   "summary": [
+    "無技能"
+   ],
+   "firstSeen": "2026-12-23T04:30:53.459Z",
+   "lastSeen": "2026-12-23T04:30:53.459Z",
+   "seen": 1
+  },
+  {
+   "hash": "705e6c475518b060",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "tee": false,
+    "plusColor": null,
+    "teeColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "attrGroups": 0,
+    "startEnd": false,
+    "shape": true,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "42C@|X@230,000了Y【限制形狀慎】a指定形狀:符石需以指定的形狀消除(不可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害|C@|S7,/28230,000aSETAE符石需以指定的形狀消除(不可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害|C@|X全7,128230,000VTALSBR(不可連同形狀外旁邊的符石消除)才會對敵人造成攻擊傷害",
+   "summary": [
+    "限制形狀"
+   ],
+   "firstSeen": "2026-12-23T06:29:20.515Z",
+   "lastSeen": "2026-12-23T06:31:02.932Z",
+   "seen": 2
+  },
+  {
+   "hash": "31454c07d599f7e1",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 5,
+    "plus": false,
+    "tee": false,
+    "plusColor": null,
+    "teeColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "attrGroups": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": null,
+    "firstCombos": 5,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": []
+   },
+   "text": "4qC@|\\7,728@230,000了【固定5連擊盾】®首批消除5連擊(Combo)才能對敵人造成傷害,否則敵人承受傷害變為1。|C@|S230,000Y【固定5連擊】©首批消除5連擊(Combo)才能對敵人造成傷害,否則敵人承受傷害變為1。|Caxa@|X7,128230,000了【固定5連擊】©首批消除5連擊(Combo)才能對敵人造成傷害,否則敵人承受傷害變為1。",
+   "summary": [
+    "≥5連擊"
+   ],
+   "firstSeen": "2026-12-23T06:29:20.516Z",
+   "lastSeen": "2026-12-23T06:29:20.516Z",
+   "seen": 1
+  },
+  {
+   "hash": "9fe84a4c3c3d56c6",
+   "rules": {
+    "clear": [],
+    "avoid": [],
+    "minCombos": 0,
+    "plus": false,
+    "tee": false,
+    "plusColor": null,
+    "teeColor": null,
+    "minOrbs": [],
+    "attrs": 0,
+    "attrGroups": 0,
+    "startEnd": false,
+    "shape": false,
+    "ignore": false,
+    "accum": {
+     "color": null,
+     "n": 20
+    },
+    "firstCombos": 0,
+    "needColors": [],
+    "noClear": [],
+    "soft": [],
+    "softClear": [],
+    "unsupported": [],
+    "unknown": [],
+    "noRevisit": false,
+    "roleSlot": false,
+    "electric": false,
+    "ell": false,
+    "ellColor": null,
+    "keep": null
+   },
+   "text": "42C#enuerE©|X8,656@580,000>【20次受擊護盾】©>»【反擊】*||C無休護衛.不眠龍S8,656@580,000>【20次受擊護盾】©>【反擊】%@q|q|C無休護衛.不眠龍@X8,656e580,000>[20次受擊護盾】主>【反擊】%",
+   "summary": [
+    "累計20粒null"
+   ],
+   "firstSeen": "2026-12-23T07:58:19.591Z",
+   "lastSeen": "2026-12-23T08:13:40.431Z",
+   "seen": 2
   }
  ],
  "unknownLog": [

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { capture as realCapture, ocr as realOcr, meanColor, savePng } from './screen.mjs';
-import { tap as realTap, sleep as realSleep } from './touch.mjs';
+import { adb, tap as realTap, sleep as realSleep } from './touch.mjs';
 import { parseRules, mergeRules } from './rules.mjs';
 import { summarize } from './enemydb.mjs';
 
@@ -39,7 +39,10 @@ const statNums = pass => {
   const grouped = [...body.matchAll(/\d{1,3}(?:,\d{3})+/g)].map(m => +m[0].replace(/,/g, ''));
   return grouped.length >= 3 ? grouped : [...pass.replace(/CD\s*\d+/gi, ' ').matchAll(/\d{1,3}(?:,\d{3})+|\d{2,}/g)].map(m => +m[0].replace(/,/g, ''));
 };
-export function parseEnemyCard(text) {
+// Big HP prints as "320 億"; dropping the unit read a 32,000,000,000 boss as 320 HP (P41).
+const expandYi = t => t.replace(/(\d[\d,]*(?:\.\d+)?)\s*億/g, (m, n) => Math.round(+n.replace(/,/g, '') * 1e8).toLocaleString('en-US'));
+export function parseEnemyCard(raw) {
+  const text = expandYi(raw);
   const cd = text.match(/CD\s*(\d+)/i);
   // Each OCR page mode is joined with '|'. Numbers come from ONE pass, never merged. The HP icon often prints as a leading
   // digit (610,395,140 for 10,395,140): when another pass reads the same HP one digit shorter, that one wins (P26).
@@ -72,6 +75,9 @@ export const parseBasic = text => {
   return { current: m ? +m[1] : 1, total: m ? +m[2] : null, title: chapter + episode };
 };
 
+// A read is worth keeping only when every enemy showed a skill (or says 沒有技能) and nothing was left unrecognised (P63: summary is an array).
+export const cacheable = stage => stage.waves.every(w => w.enemies.length && w.enemies.every(e => e.hp && !e.rules.unknown?.length && (!e.summary.includes('無技能') || /沒有技能/.test((e.text ?? '').replace(/\s+/g, '')))));
+
 export function openStageDb(file = STAGES_FILE) {
   const data = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { version: 1, stages: {} };
   return {
@@ -84,11 +90,20 @@ export function openStageDb(file = STAGES_FILE) {
 // Pure: the title lines (【skill】 or 第N階段) that are collapsed: a skill with no text right under it, a phase followed by
 // another phase or nothing (an open phase is followed by its own skills).
 export function collapsedTitles(lines) {
-  const kind = l => (/第\s*\d+\s*階段/.test(l.text) ? 'phase' : /【/.test(l.text) ? 'skill' : 'text');
+  const kind = l => (/第\s*\d+\s*階段/.test(l.text) ? 'phase' : /[【】\[\]]/.test(l.text) ? 'skill' : 'text');
   const items = [...lines].sort((a, b) => a.center[1] - b.center[1]);
   return items.map((l, i) => ({ l, i, k: kind(l) }))
     .filter(({ k, i }) => k !== 'text' && (!items[i + 1] || (k === 'phase' ? kind(items[i + 1]) === 'phase' : kind(items[i + 1]) !== 'text')))   // an open phase shows its own skills right under it
     .map(({ l }) => l).sort((a, b) => b.center[1] - a.center[1]);
+}
+
+// Lines of two OCR page modes, one per screen row: psm 6 loses the red 第N階段 titles (P64), psm 11 keeps them.
+// A title beats whatever junk the other mode read on the same row.
+export function mergeLines(...lists) {
+  const title = l => /第\s*\d+\s*階段|[【】\[\]]/.test(l.text);
+  const out = [];
+  for (const l of lists.flat().filter(l => l.center).sort((a, b) => title(b) - title(a))) if (!out.some(o => Math.abs(o.center[1] - l.center[1]) < 30)) out.push(l);
+  return out;
 }
 
 // Merge several scans of the same stage. Numbers: the most common (hp, attack, defence) triple among the readings with a
@@ -114,6 +129,8 @@ export function mergeScans(scans) {
 // Returns { title, current, total, waves: [{ enemies: [card] }], cached, ms }, or null when the menu did not read.
 export async function loadStage(io = {}) {
   const { capture = realCapture, tap = realTap, ocr = realOcr, sleep = realSleep, db = openStageDb() } = io;
+  // A test that fakes the screen must never swipe the real phone.
+  const swipe = io.swipe ?? (io.capture ? () => {} : (y0, y1) => adb('shell', 'input', 'swipe', '540', String(y0), '540', String(y1), '900'));
   const debugDir = 'debugDir' in io ? io.debugDir : join(here, 'screenshots', 'stageinfo');
   if (debugDir) mkdirSync(debugDir, { recursive: true });
   const t0 = Date.now();
@@ -129,19 +146,31 @@ export async function loadStage(io = {}) {
     return text;
   };
   // Skill lines (▶ 【title】) and boss phases (▶ 第N階段) are collapsed until tapped; the numbers (6 combos, GO cell) live
-  // underneath, and a phase holds collapsed skills of its own. Up to 3 rounds, bottom-up so lines above do not move; a
-  // title text is tapped once only, so an open section can never be closed by a second tap.
+  // underneath, and a phase holds collapsed skills of its own, indented. The panel scrolls, so a long body pushes the
+  // next skill out of view: tap what is collapsed, keep the text, scroll, until the view stops changing (P65). A title
+  // is tapped once only, so an open section can never be closed by a second tap. Returns every view's text.
   const expandSkills = async (f, rect) => {
-    const seen = new Set();
-    let tapped = 0;
-    for (let round = 0; round < 3; round++) {
-      const lines = ocr(f, rect, { psm: 6 }).filter(l => l.center && l.center[0] < 760);
+    const seen = new Set(), texts = [];
+    let phased = false, last = '';
+    for (let round = 0; round < 14; round++) {
+      const lines = mergeLines(...[6, 11].map(psm => ocr(f, rect, { psm }))).filter(l => l.center[0] < 760);
       const todo = collapsedTitles(lines).filter(t => !seen.has(t.text));
-      if (!todo.length) break;
-      for (const t of todo) { seen.add(t.text); tap(112, t.center[1]); tapped++; await sleep(200); }
-      await sleep(250); f = capture();
+      if (todo.length) {
+        for (const t of todo) {
+          const phase = /第\s*\d+\s*階段/.test(t.text);
+          phased ||= phase;
+          seen.add(t.text); tap(!phase && phased ? 182 : 112, t.center[1]); await sleep(200);
+        }
+        await sleep(250); f = capture();
+        continue;
+      }
+      if (!seen.size) break;
+      const text = read(f, rect);
+      if (text === last) break;
+      texts.push(last = text);
+      swipe(rect[1] + rect[3] - 60, rect[1] + 120); await sleep(900); f = capture();
     }
-    return f;
+    return { f, texts };
   };
   // Is the settings menu still up? Its two blue buttons (離開戰鬥 / 取消) sit at y 2100-2220; the board never has them.
   const menuUp = f => { const [r, , b] = meanColor(f, [150, 2120, 300, 80]); return b - r > 40; };
@@ -150,8 +179,9 @@ export async function loadStage(io = {}) {
   tap(...TAB_BASIC); await sleep(300);   // the menu reopens on the tab used last, so always go to 基本資訊 first
   const basic = parseBasic(ocr(capture(), BASIC_RECT, { psm: 6 }).map(l => l.text).join(''));
   if (!basic.total) { await close(); return null; }
+  if (io.currentOnly) { await close(); return { current: basic.current, total: basic.total }; }
   const hit = basic.title ? db.get(basic.title) : null;
-  if (hit && hit.total === basic.total) { await close(); return { ...hit, current: basic.current, cached: true, ms: Date.now() - t0 }; }
+  if (hit && hit.total === basic.total && cacheable(hit)) { await close(); return { ...hit, current: basic.current, cached: true, ms: Date.now() - t0 }; }
   tap(...TAB_STAGE); await sleep(400);
   let open = basic.current - 1;
   // One full pass over every wave. OCR on this screen is not stable from run to run (a boss read right once and as
@@ -169,8 +199,12 @@ export async function loadStage(io = {}) {
       const enemies = [];
       for (let j = 0; j < n; j++) {
         if (j > 0) { tap(xs[j], py); await sleep(250); f = capture(); }
-        f = await expandSkills(f, detailRect(open));
-        enemies.push(parseEnemyCard(read(f, detailRect(open))));
+        // Read the collapsed titles too: opening one skill pushes the next out of the panel (P63).
+        const closed = parseEnemyCard(read(f, detailRect(open)));
+        const opened = await expandSkills(f, detailRect(open));
+        f = opened.f;
+        const card = parseEnemyCard([read(f, detailRect(open)), ...opened.texts].join('|')), rules = mergeRules([closed.rules, card.rules]);
+        enemies.push({ ...card, rules, summary: summarize(rules) });
       }
       waves.push({ enemies });
     }
@@ -185,6 +219,6 @@ export async function loadStage(io = {}) {
   await close();
   const stage = { title: basic.title, total: basic.total, waves, stable };
   // Only cache a read where every wave had enemies and no rule text was unrecognised: a bad read must not stick.
-  if (stable && basic.title && waves.every(w => w.enemies.length && w.enemies.every(e => !e.rules.unknown.length && e.hp))) db.put(basic.title, stage);
+  if (stable && basic.title && cacheable(stage)) db.put(basic.title, stage);
   return { ...stage, current: basic.current, cached: false, ms: Date.now() - t0 };
 }

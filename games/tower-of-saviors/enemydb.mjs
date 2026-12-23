@@ -22,7 +22,9 @@ export function summarize(r) {
   if (r.startEnd) out.push('起結有序');
   if (r.shape) out.push('限制形狀');
   if (r.ignore) out.push('不受傷害');
-  if (r.accum) out.push(`累計${r.accum.n}粒${r.accum.color}`);
+  if (r.accum) out.push(`累計${r.accum.n}粒${r.accum.color ?? ''}`);
+  if (r.keep) out.push(`保留${r.keep}`);
+  if (r.preStrike) out.push('攻前盾');
   if (r.unknown?.length) out.push(`未識別×${r.unknown.length}`);
   return out.length ? out : ['無技能'];
 }

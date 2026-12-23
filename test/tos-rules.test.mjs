@@ -16,7 +16,7 @@ test('combo shields', () => {
 });
 test('plus, attribute count, start/end and shape shields', () => {
   assert.equal(parseRules('【十字限盾(≥1組)】以【十】形首批消除≥1組5粒符石').plus, true);
-  assert.equal(parseRules('【首消≥5組屬性符石盾】首批消除≥5組屬性符石才能對敵人造成傷害').attrs, 5);
+  assert.equal(parseRules('【首消≥5組屬性符石盾】首批消除≥5組屬性符石才能對敵人造成傷害').attrGroups, 5);
   assert.equal(parseRules('【起結有序】每回合以指定位置(綠色漩渦)的符石開始轉珠').startEnd, true);
   assert.equal(parseRules('【限制形狀盾】指定形狀盾：符石需以指定的形狀消除').shape, true);
 });
@@ -30,7 +30,7 @@ test('mergeRules takes the strictest value', () => {
   assert.deepEqual(m.avoid, ['E']);
 });
 test('attribute shield survives the OCR garbling seen live', () => {
-  assert.equal(parseRules('q文mere©|\\4,117@46,000>50%)>[AM5組屬性符石盾】@').attrs, 5);
+  assert.equal(parseRules('q文mere©|\\4,117@46,000>50%)>[AM5組屬性符石盾】@').attrGroups, 5);
 });
 
 import { satisfied, buildBonus } from '../games/tower-of-saviors/constraints.mjs';
@@ -107,4 +107,51 @@ test('限制形狀 without 盾 (OCR cut it) still sets shape; 首殺盾 is recog
 
 test('N連擊盾 needs N combos in the FIRST wave (measured: first wave 3 of total 8 did no damage)', () => {
   for (const t of ['【≥5連擊盾】', '【>5連擊盾】', '【固定5連擊盾】']) { const r = parseRules(t); assert.equal(r.firstCombos, 5, t); assert.equal(r.minCombos, 5, t); }
+});
+
+test('T字限盾 is its own shape, not a plus (P42)', async () => {
+  const { parseRules } = await import('../games/tower-of-saviors/rules.mjs');
+  const r = parseRules('【T字限盾(≥1組)】');
+  assert.deepEqual([r.tee, r.plus], [true, false]);
+  const { isTee, isPlus } = await import('../games/tower-of-saviors/constraints.mjs');
+  assert.ok(isTee([0, 1, 2, 7, 13]));
+  assert.ok(!isPlus([0, 1, 2, 7, 13]));
+});
+
+test('首消 ≥5 組屬性符石 counts groups, not different colours (P44)', async () => {
+  const { parseRules } = await import('../games/tower-of-saviors/rules.mjs');
+  const r = parseRules('【首消≥5組屬性符石盾】首批消除≥5組屬性符石才能對敵人造成傷害');
+  assert.deepEqual([r.attrGroups, r.attrs], [5, 0]);
+});
+
+test('爆破炸彈 no longer stops the run: the grey bomb cells are read from the frame and avoided (P45, P65)', async () => {
+  const { bombCells } = await import('../games/tower-of-saviors/burn.mjs');
+  assert.ok(!parseRules('【爆破炸彈-暗】爆破炸彈一經觸碰對召喚師造成15,000點傷害').unsupported.includes('touch-trap'));
+  const w = 1080, px = Buffer.alloc(w * 2340 * 4);
+  for (let y = 1240; y < 1420; y++) for (let x = 0; x < 180; x++) px.set([120, 125, 130, 255], (y * w + x) * 4);   // a grey device in cell 0
+  assert.deepEqual(bombCells({ w, h: 2340, px }), [0]);
+});
+
+
+test('木T字限盾 needs a wood T (P46)', async () => {
+  const { parseRules } = await import('../games/tower-of-saviors/rules.mjs');
+  const r = parseRules('【木 T字限盾 (≥1組)】以【T】形首批消除≥1組5粒木符石');
+  assert.deepEqual([r.tee, r.teeColor], [true, 'E']);
+});
+
+test('凍結狀態 is the enemy state, not a trap orb; 灼熱地型 only burns (P62)', () => {
+  assert.deepEqual(parseRules('【燃燒之地．凍結狀態-燃燒之地失效】').unsupported, ['burn']);
+  assert.deepEqual(parseRules('【灼熱地型】每回合隨機2個位置出現灼熱地型').unsupported, ['burn']);
+});
+
+test('P64: 攻前盾 is a known rule that keeps the fight going', async () => {
+  const { parseRules } = await import('../games/tower-of-saviors/rules.mjs');
+  assert.equal(parseRules('【攻前盾】敵人無視任何傷害,直至敵人第1次攻擊。').preStrike, true);
+});
+
+test('P65: 力的印記 is an accumulating shield and 燃燒之地 marks both edge columns', async () => {
+  const { parseRules, mergeRules } = await import('../games/tower-of-saviors/rules.mjs');
+  const r = mergeRules([parseRules('【力的印記-水】'), parseRules('• 進場時燃燒最左方及\n最右方直行位置')]);
+  assert.deepEqual(r.accum, { color: 'W', n: 5 });
+  assert.equal(r.edgeBurn, true);
 });

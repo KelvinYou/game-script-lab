@@ -5,7 +5,7 @@
 (() => {
   const B = (window.__bot = window.__bot || {});
   if (B.timer) clearInterval(B.timer);
-  Object.assign(B, { over: false, won: false, placed: 0, failedPlace: 0, ticks: 0, notes: [], bad: {} });
+  Object.assign(B, { over: false, won: false, placed: 0, failedPlace: 0, ticks: 0, notes: [], bad: {}, failBy: {}, shoveled: 0 });
   // headless Chromium can leave these undefined; the game only needs the scroll roots (P5)
   if (typeof EBody === 'undefined') window.EBody = document.body;
   if (typeof EElement === 'undefined') window.EElement = document.documentElement;

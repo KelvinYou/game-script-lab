@@ -58,8 +58,8 @@ const getDb = () => (_db ??= openDb());
 export async function autopilot({ maxSteps = 50, log = () => {}, battle = true, rules = true, force = false, full = false, video: wantVideo = true, runId = Date.now().toString(36) } = {}) {
   const shots = join(here, 'screenshots', 'stops');
   mkdirSync(shots, { recursive: true });
-  let last = null, repeats = 0, touch = null, fights = 0, unknownLooks = 0;
-  const video = wantVideo ? await (await import('./video.mjs')).startVideo(rec => log(rec)) : null;
+  let last = null, repeats = 0, sameId = 0, touch = null, fights = 0, unknownLooks = 0;
+  let video = wantVideo ? await (await import('./video.mjs')).startVideo(rec => log(rec)) : null;
   try {
     for (let step = 1; step <= maxSteps; step++) {
       if (await ensureApp()) { log({ step, event: 'launched' }); await sleep(5000); }
@@ -86,6 +86,8 @@ export async function autopilot({ maxSteps = 50, log = () => {}, battle = true, 
       const d = decide(o);
       const look = dhash(f);
       repeats = last && last.id === d.id && hamming(last.look, look) <= 4 ? repeats + 1 : 0;
+      // The enemy art keeps animating, so the frame hash alone never counted a stuck dim board (P40).
+      sameId = last && last.id === d.id ? sameId + 1 : 0;
       last = { id: d.id, look };
       // A frame no rule knows is usually a transition (banner, fade, loading). Look again before giving up (P19).
       if (d.id === 'unknown' && !d.stop?.startsWith('payment') && unknownLooks < 2) {
@@ -93,7 +95,14 @@ export async function autopilot({ maxSteps = 50, log = () => {}, battle = true, 
         await sleep(2500); continue;
       }
       if (d.id !== 'unknown') unknownLooks = 0;
-      const stop = d.stop ?? (repeats >= (d.rule?.maxRepeats ?? STUCK_REPEATS) ? `stuck on ${d.id}` : null);
+      const stop = d.stop ?? (d.id === 'battle-dim' && sameId >= 30 ? 'stuck on battle-dim: board unreadable' : null) ?? (repeats >= (d.rule?.maxRepeats ?? STUCK_REPEATS) ? `stuck on ${d.id}` : null);
+      // The stream can sit on an old frame (the pause menu read as still open after it had closed, P57). Before calling
+      // anything stuck, drop the stream and look again with screencap for the rest of the run.
+      if (stop && video && !d.stop) {
+        (await import('./screen.mjs')).useVideo(null); video.close(); video = null;
+        log({ step, screen: d.id, event: `${stop}: looking again without the video stream` });
+        last = null; repeats = 0; sameId = 0; continue;
+      }
       if (stop) {
         const file = savePng(f, join(shots, `${Date.now()}-${d.id}.png`), null, 2);
         log({ step, screen: d.id, stop, file, text: o.text.slice(0, 300) });

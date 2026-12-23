@@ -14,6 +14,7 @@ test('pvz web: agent.js compiles and keeps the pitfall fixes', () => {
   new Script(src);                              // syntax only; it needs the live game to run
   assert.match(src, /oZ\.\$\[r\]/);             // P6 zombies come from oZ.$
   assert.match(src, /typeof EBody === 'undefined'/);   // P5
+  assert.match(src, /failBy: \{\}, shoveled: 0/);  // P17 per-level counters reset
   assert.match(src, /const cellX = /);          // P7/P9 click cell centres from ChosePlantX zones
   assert.doesNotMatch(src, /GetY\(r\) \+ 10/);
 });

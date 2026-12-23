@@ -8,8 +8,10 @@ export const CDP_TIMEOUT_MS = 15000;
 export function cdpClient(ws, { timeoutMs = CDP_TIMEOUT_MS, hint = '' } = {}) {
   let id = 0;
   const pending = new Map();
+  const listeners = new Map();
   ws.addEventListener('message', e => {
     const msg = JSON.parse(e.data);
+    if (msg.method) listeners.get(msg.method)?.(msg.params, msg.sessionId);
     const p = pending.get(msg.id);
     if (!p) return;
     pending.delete(msg.id);
@@ -37,7 +39,9 @@ export function cdpClient(ws, { timeoutMs = CDP_TIMEOUT_MS, hint = '' } = {}) {
     if (r?.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'evaluate failed');
     return r?.result?.value;
   }
-  return { ws, send, evaluate, close: () => ws.close() };
+  // one handler per protocol event, e.g. on('Fetch.requestPaused', (params, sessionId) => ...)
+  const on = (method, handler) => listeners.set(method, handler);
+  return { ws, send, evaluate, on, close: () => ws.close() };
 }
 
 export async function openCdp(url, opts) {

@@ -1,6 +1,7 @@
 // Board recognition from pixels: classify each of the 6x5 cells by the hue of its centre patch.
 // Board geometry on the 1080x2340 MI 9: cells are 180 px, top-left of the board at (0, 1240).
-import { capture, meanColor } from './screen.mjs';
+import { readFileSync } from 'node:fs';
+import { capture, meanColor, pixel } from './screen.mjs';
 
 export const GEOM = { x: 0, y: 1240, cell: 180 };
 
@@ -44,8 +45,35 @@ const cellRgbs = (f, geom) => {
 const medianV = rgbs => rgbs.map(p => toHsv(p).v).sort((a, b) => a - b)[15];
 // A board area that is there but dimmed (between waves): readable colours and dimness are both low-cost checks.
 export const boardDim = (f, geom = GEOM) => { const v = medianV(cellRgbs(f, geom)); return v >= 0.2 && v < DIM_V; };
+
+// Monochrome orbs (an enemy skill, P40): colour says nothing, so match the symbol's outline against hand-labelled
+// cells. Gradient magnitude ignores whether the orb is drawn light-on-dark or dark-on-light.
+export function orbShape(f, r, c, geom = GEOM, n = 24) {
+  const at = (i, j) => {
+    const [R, G, B] = pixel(f, Math.floor(geom.x + (c + 0.2 + 0.6 * j / n) * geom.cell), Math.floor(geom.y + (r + 0.2 + 0.6 * i / n) * geom.cell));
+    return 0.3 * R + 0.59 * G + 0.11 * B;
+  };
+  const g = [];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) g.push(Math.hypot(at(i + 1, j) - at(i, j), at(i, j + 1) - at(i, j)));
+  const mean = g.reduce((a, b) => a + b, 0) / g.length;
+  const norm = Math.hypot(...g.map(v => v - mean)) || 1;
+  return g.map(v => (v - mean) / norm);
+}
+let templates;
+const loadTemplates = () => (templates ??= JSON.parse(readFileSync(new URL('./data/gray-orbs.json', import.meta.url), 'utf8')));
+export const MIN_MATCH = 0.45;
+export function matchShape(v, list = loadTemplates()) {
+  let best = '?', score = MIN_MATCH;
+  for (const t of list) { const d = t.v.reduce((a, x, i) => a + x * v[i], 0); if (d > score) { score = d; best = t.orb; } }
+  return best;
+}
+export const monochrome = rgbs => rgbs.filter(p => toHsv(p).s < 0.15).length >= 27;
+
 export function readBoard(f = capture(), geom = GEOM) {
   const rgbs = cellRgbs(f, geom);
+  if (monochrome(rgbs) && medianV(rgbs) >= 0.1) {
+    return Array.from({ length: 30 }, (_, i) => matchShape(orbShape(f, Math.floor(i / 6), i % 6, geom))).join('');
+  }
   return medianV(rgbs) < DIM_V ? '?'.repeat(30) : rgbs.map(classify).join('');
 }
 

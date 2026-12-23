@@ -200,3 +200,7 @@ test('battle prep picks the friend first, then starts; opening a stage resets it
   await decide(prep).rule.act(prep, io);
   assert.deepEqual(taps, [[966, 629], [893, 2239]]);
 });
+
+test('the stage-category menu is left with back, not read as a dimmed board (P39)', () => {
+  assert.equal(decide(obs('育成訓練 古神遺跡 大型活動 遺跡特許 育成訓練')).id, 'stage-category');
+});

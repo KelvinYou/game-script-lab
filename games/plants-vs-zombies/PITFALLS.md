@@ -120,8 +120,8 @@ Record every unexpected result here: symptom, root cause, fix, enforcement tag.
 
 - **Symptom:** from asked 36 on, every record carries `ostar1: 45`, later `oPumpkinHead`/`oSnowRepeater` counts that belong to earlier levels.
 - **Cause:** `B.failBy` survives `playLevel` calls in the same page. Per-level failure counts after the first mini-game are wrong.
-- **Fix (not done):** reset `B.failBy` in `agent.js` init.
-- **Enforced by:** [note] none.
+- **Fix (2026-12-22):** `agent.js` init resets `failBy` and `shoveled`.
+- **Enforced by:** [test] `test/pvz-web.test.mjs`.
 
 ### P18: roof levels (5-x): 5-1 to 5-4 and 5-6 won; 5-5, 5-7, 5-8, 5-9, 5-10 lost
 

@@ -112,7 +112,7 @@ function shapeHint(b, shape, fixed = false) {
 }
 
 // pairsWeight, stepCost: score weights, tuned offline with sim.mjs (P29).
-export function solve(board, { maxSteps = 20, beam = 600, diagonal = false, clearAll = null, shape = null, shapeFixed = false, bonusFn = null, start = null, end = null, maxCombos = 0, pairsWeight = 3, stepCost = 1 } = {}) {
+export function solve(board, { maxSteps = 20, beam = 600, diagonal = false, clearAll = null, shape = null, shapeFixed = false, bonusFn = null, start = null, end = null, maxCombos = 0, noRevisit = false, blocked = [], pairsWeight = 3, stepCost = 1 } = {}) {
   const dirs = diagonal ? DIRS8 : DIRS4;
   const total = clearAll ? board.filter(x => x === clearAll).length : 0;
   const score = (b, steps) => {
@@ -131,7 +131,7 @@ export function solve(board, { maxSteps = 20, beam = 600, diagonal = false, clea
   let best = { path: [], ...evaluate(board), s: -Infinity };
   let layer = [];
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    if (board[r * COLS + c] === '?') continue;
+    if (board[r * COLS + c] === '?' || blocked.includes(r * COLS + c)) continue;
     if (start && (r !== start[0] || c !== start[1])) continue;
     layer.push({ b: board, path: [[r, c]], s: 0 });
   }
@@ -144,8 +144,9 @@ export function solve(board, { maxSteps = 20, beam = 600, diagonal = false, clea
         const rr = r + dr, cc = c + dc;
         if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) continue;
         if (prev && prev[0] === rr && prev[1] === cc) continue;   // stepping straight back undoes the last swap
+        if (noRevisit && st.path.some(p => p[0] === rr && p[1] === cc)) continue;   // 黏腐之軌: a touched orb ends the drag (P48)
         const i = r * COLS + c, j = rr * COLS + cc;
-        if (board[j] === '?') continue;                              // unknown cell: do not move through it
+        if (board[j] === '?' || blocked.includes(j)) continue;                              // blocked: an orb that ends the drag (P52)                              // unknown cell: do not move through it
         const b = [...st.b];
         [b[i], b[j]] = [b[j], b[i]];
         const key = b.join('') + j;

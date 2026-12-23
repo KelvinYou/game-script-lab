@@ -236,3 +236,164 @@ Stage-info read took 116 s, returned unstable, menu stayed up; enemy-panel rule 
 
 ## P38 — cache never hit: title key included OCR-garbled episode name
 Key was `第N話` + the name after it ("閱進核心之地戰鬥" / "進核心之地戰鬥了" per run), so every fight re-read the pause menu (2 min) and a resumed mid-boss fight read the boss wrong (no 起結有序). Key is now chapter + `第N話` only. 第八話 entry hand-patched from the pause-menu frame (boss 9,536,740 / 7,648 / 470,000, 起結有序).
+
+## P39: the stage-category menu read as a dimmed battle board (2026-12-23)
+- **Symptom:** after 自我鍛鍊 runs the loop stopped with "stuck on battle-dim" on the 育成訓練 tab (twice).
+- **Cause:** the menu is dim and has a heart-coloured patch where `battle-dim` looks.
+- **Fix:** new `stage-category` rule taps back; `battle-dim` excludes the tab names.
+- **Still open:** the story map's NEW seal tag did not OCR (seal 2 tapped by hand); one `real-money guard` stop on the same menu was OCR noise (guard left unchanged).
+- **Enforced by:** [code] `screens.mjs`; [test] `test/tos-screens.test.mjs`.
+
+## P40: black-and-white orbs stalled the run, and the stuck guard never fired (2026-12-23)
+- **Symptom:** story seal 2 boss turned every orb grey; the loop waited 100+ steps on `battle-dim`. The agent called it an animation; the owner saw it was stuck.
+- **Cause:** orbs are read by hue only. The stuck guard resets when the frame hash changes, and the enemy art keeps animating.
+- **Fix:** `readBoard` matches symbol outlines (`data/gray-orbs.json`) when 27+ cells have no colour; `battle-dim` stops after 30 in a row whatever the frame does; `watch.sh` reports stops and no-damage turns.
+- **Still open:** templates come from one frame; check new monochrome styles. `watch.sh` cannot see a process that only waits.
+- **Enforced by:** [code] `snap.mjs`, `auto.mjs`; [test] `test/tos-snap.test.mjs`.
+
+## P41: 1 damage per hit for many turns, and nobody read why (2026-12-23)
+- **Symptom:** story 第二間章 第一話 boss took 1 damage per hit turn after turn; the owner noticed, the agent had not looked.
+- **Cause:** 五屬強化盾 needs all five attributes cleared as ENHANCED orbs; it was parsed as plain 五屬. HP "320 億" was read as 320. The preset card's active skill 純真狩獵 drops an enhanced board and was never used. `full` mode had no no-damage stop.
+- **Fix:** cast the skill by hand and solved the board: one turn won. 億 is parsed; `full` stops after 2 turns without damage (累積 shields exempt; reshuffle turns count too), which `watch.sh` reports.
+- **Rule:** on a no-damage alert, read the enemy skill text in 關卡資訊 and each card's active skill before playing on.
+- **Still open:** the loop cannot cast skills or see enhanced-orb badges; monochrome enhanced orbs read as `?`.
+- **Enforced by:** [code] `parseEnemyCard`, `battleLoop`; [test] `test/tos-stageinfo.test.mjs`; [note] skill check.
+
+## P42: T字限盾 and 起結有序 both missed (2026-12-23)
+- **Symptom:** the 2-turn stop fired on story 第二話.
+- **Cause:** T字限盾 was unknown; the GO mark was only looked for when the rule text said so. The agent first "fixed" it by treating T as 十, from wave 1's enemy, and was wrong: wave 2 is a real T shield.
+- **Fix:** separate `tee` rule (parse, `isTee`, solver); `full` mode looks for GO/end marks every turn.
+- **Rule:** before changing a parser for an "OCR slip", open 關卡資訊 on the CURRENT wave and read the expanded text. At every no-damage stop also check whether a card skill is ready and needed.
+- **Still open:** the wave counter mismatch; the loop cannot cast skills.
+- **Enforced by:** [code] `parseRules`, `constraints.mjs`, `battleLoop`; [test] `test/tos-rules.test.mjs`; [note] skill check.
+
+## P43: card skills are part of every decision (2026-12-23)
+- **Symptom:** the owner had to remind the agent to consider casting skills; 電擊符石 and 五屬強化盾 were both solved by 純真狩獵.
+- **Fix:** `full` mode stops before the first drag on touch-trap orbs. 燃燒 is `burn`, not a trap: it only costs HP.
+- **Rule:** at every wave start and every stop, check: is a skill ready (tap the card, read it), and does it remove the obstacle? Keep it for the boss when the board alone can solve the wave.
+- **Still open:** the loop cannot read or cast skills itself.
+- **Enforced by:** [code] `battleLoop`; [test] `test/tos-fullauto.test.mjs`; [note] skill check.
+
+## P44: 26 turns of blind play before stopping (2026-12-23)
+- **Symptom:** 第十二話 ran 26 turns; the 2-turn no-damage stop fired only at turn 26.
+- **Cause:** turns where the enemy bar read 0 px did not count as "no damage". The false zeros also advanced the wave counter, so wave 2 was played with the boss's rules. 首消≥5組屬性符石 was parsed as "5 different colours".
+- **Fix:** `full` stops after 3 turns without proof of damage (bar read before and after, and shrank); `attrGroups` rule.
+- **Still open:** why the bar reads 0 on some frames; the wave counter should come from the pause menu CURRENT row.
+- **Enforced by:** [code] `battleLoop`, `parseRules`, `constraints.mjs`; [test] both tos tests.
+
+## P45: bomb orbs read as normal orbs; team down to 649 HP (2026-12-23)
+- **Symptom:** 第十五話: HP fell from 277,750 to 649.
+- **Cause:** 爆破炸彈 (15,000 damage per touch) classified as H/W, so the drag passed through them.
+- **Fix:** 爆破炸彈 is a `touch-trap`, so `full` stops before moving. Cleared by hand: skill 純真狩獵 (removes all orbs), then bombs marked as blocked cells (grey share > 0.4 of the cell; 0.00 on normal orbs).
+- **Still open:** bomb detection is not in `readBoard`.
+- **Enforced by:** [code] `parseRules`; [test] `test/tos-rules.test.mjs`.
+
+## P46: 木T字限盾 read as no rules (2026-12-23)
+- **Symptom:** 攻略第二層 I boss: three turns without damage (the stop fired as designed).
+- **Cause:** the wave ran with `rules: {}`; the stage-info read missed the shield, and a coloured T had no parser.
+- **Fix:** `teeColor`, mirrors `plusColor`.
+- **Still open:** why the stage-info OCR returned no rule; at a no-damage stop, open the CURRENT wave by hand.
+- **Enforced by:** [code] `parseRules`, `constraints.mjs`; [test] `test/tos-rules.test.mjs`.
+
+## P47: shape shield on the board, ignored (2026-12-23)
+- **Symptom:** 限制形狀盾 wave: two turns without damage, stop fired.
+- **Cause:** the outline was only looked for when the rule text had been read.
+- **Fix:** `full` mode reads the outline every turn, like the GO/end marks (P42).
+- **Lesson:** anything drawn on the board is read from the board, not from the rule text.
+- **Enforced by:** [code] `battleLoop`.
+
+## P48: 角色符石地型盾 played as a normal board (2026-12-23)
+- **Symptom:** two turns, enemy bar untouched; stop fired.
+- **Cause:** only the member whose character orb ends on a gold-framed cell attacks. The orb comes from pulling a card down (which also starts the drag). The rule text had no parser.
+- **Wrong guess first:** "one orb of each team attribute on the framed cells". It did nothing; look up an unknown term before spending a turn on a guess.
+- **Also learned:** releasing a pulled card IS a turn.
+- **Fix:** `roleslot.mjs` (framed cells from pixels, pull path ending on one).
+- **Still open:** which cards can be pulled is fixed to 2/3/5 of the current team.
+- **Enforced by:** [code] `battleLoop`; [test] `test/tos-roleslot.test.mjs`.
+
+## P49: 黏腐之軌 and 五屬盾 + 反首消 (2026-12-23)
+- **黏腐之軌:** touching a stuck orb ends the drag → `noRevisit` paths. Not yet checked: whether stuck orbs stay into the next turn.
+- **五屬盾 + 反首消水:** water must be cleared, but not in the first wave → count attributes over all waves when a colour is avoided.
+- **Enforced by:** [code] `solve.mjs`, `constraints.mjs`; [test] `test/tos-roleslot.test.mjs`.
+
+## P50: one-hit wave kill read as "no damage" (2026-12-23)
+- **Symptom:** 第三話: wave 3 died in one turn, the next turn attacked the boss with wave 3's rules, then the stop fired (false alarm).
+- **Cause:** `waveChanged` compares bar slots and width; one full bar followed by one full bar is identical.
+- **Fix:** a 0-damage turn re-reads CURRENT from the pause menu before counting as stuck.
+- **Enforced by:** [code] `battleLoop`; [test] `test/tos-roleslot.test.mjs`.
+
+## P51: unsolvable 全消 turns counted as stuck (2026-12-23)
+- **Symptom:** 全消火盾 wave: two reshuffles, stop fired.
+- **Cause:** only 2 fire orbs on the board; no move can clear them.
+- **Also:** 五屬盾 boss, two boards with 2 water / 2 fire orbs. Check orb counts before blaming the solver.
+- **Fix:** such turns have their own limit of 6.
+- **Enforced by:** [code] `battleLoop`; [test] `test/tos-roleslot.test.mjs`.
+
+## P52: 電擊符石 stopped the run as a trap (2026-12-23)
+- **Rule:** two orbs a turn; touching one ends the drag, one left uncleared zeroes the attack.
+- **Fix:** `electric.mjs` finds them by frame-to-frame change; the solver never enters them and must clear them.
+- **Enforced by:** [code] `battleLoop`, `solve` `blocked`; [test] `test/tos-roleslot.test.mjs`.
+
+## P53: 碎裂 + 首消≥5組 (2026-12-23)
+- **Board:** 4 cracked cells read as `?`; the board above allowed at most 3 groups.
+- **Fix:** cracked turns use the 6-turn limit; wider search for ≥5 groups.
+- **Still open:** the game may allow dragging through cracked cells; the solver does not.
+
+## P54: boss shield dropped by the stage-info OCR (2026-12-23)
+- **Symptom:** 首消≥5組 missing from the rules; turns "satisfied", bar unchanged.
+- **Cause:** one skill line not read; two passes agreed on the same miss.
+- **Fix:** a 0-damage turn merges a fresh read into the rules; reads with a skill-less enemy are not cached.
+- **Also:** the cache key is chapter + episode only, so two stages named 第三話 can collide.
+
+## P55: two-colour 全消盾, and a hidden bar read as a kill (2026-12-23)
+- **Symptom:** wave 2 fought with the boss's rules; three turns without damage.
+- **Cause:** `全消盾-光、暗` had no parser; spell effects hid the bar, which counted as "cleared".
+- **Fix:** multi-colour clear; the wave number comes from the pause menu after every apparent kill.
+- **Enforced by:** [code] `parseRules`, `battleLoop`; [test] `test/tos-roleslot.test.mjs`.
+
+## P56: the stop alert never fired (2026-12-23)
+- **Cause:** `cut` at the end of `watch.sh` block-buffers into a pipe.
+- **Fix:** `awk` with `fflush()`. Test an alert with a fake line before relying on it.
+
+## P57: "stuck on pause-menu" with the menu already closed (2026-12-23)
+- **Cause (inferred):** the video stream kept returning an old frame.
+- **Fix:** before a stuck stop, switch to `screencap` and look again.
+
+## P58: 全消光+暗 given up too early (2026-12-23)
+- **Cause:** the narrow search missed a solvable board (L4 D6), and only boards with under 3 orbs got the longer limit.
+- **Fix:** wide search for two-colour clears; 6 turns to collect orbs; reshuffles keep both colours.
+
+## P59: phased boss (陽之氣, then 暗 L字限盾) (2026-12-23)
+- **Stage 1:** immune with 5 layers of 陽之氣; each dark orb cleared removes one. **Stage 2:** dark L in the first wave.
+- **Fix:** `ell`/`accum` parsed; accumulating shields are exempt from the no-damage stop for 8 turns only.
+- **Still open:** the stage-info reader does not open 第N階段, so the bot sees 無技能 on such a boss and stops; play it by hand.
+
+## P60: 20次受擊護盾 stopped as 'no damage' (2026-12-23)
+- **Rule:** the first 20 hits deal 1.
+- **Fix:** parsed as accumulating (8-turn exemption); reward every attribute that attacks.
+
+## P61: 木符石加護 (2026-12-23)
+- **Rule:** with no blessed wood orb left on the board the team does no damage.
+- **Fix:** `keep` colour: at least one survives every clear.
+
+## P62: 凍結狀態 read as a trap orb; burning cells not seen (2026-12-23)
+- **Symptom:** 第六話 wave 3 stopped for "trap orbs" with only burning ground on the board.
+- **Cause:** the phase 2 skill 燃燒之地．凍結狀態 names the enemy's own state; `凍結` matched it. Phase 1 (攻前盾, 灼熱地型) was not in the cached read, and 灼熱 had no parser.
+- **Fix:** `凍結(?!狀態)`; `灼熱` is `burn`; `burn.mjs` reads burning cells from the frame and `full` mode never drags through them.
+- **Still open:** the stage-info reader opens only one phase of a phased boss (P59); 攻前盾 (immune until the first attack) has no parser.
+- **Enforced by:** [code] `parseRules`, `burnCells`, `battleLoop`; [test] `test/tos-rules.test.mjs`.
+- **Also open (same fight, played by hand):** 燃燒之地 (both edge columns glow, 10% HP per touch; `burnCells` does not see the glow) and 力的印記 (10 layers from marked orbs before any damage) have no code.
+- **Stop alert:** `supervise.sh start` removes `last-stop.txt`; Personal-OS `/board` shows a banner while the file exists. `status` printed the old reason beside "running" before this.
+
+## P63: collapsed ≥7 連擊盾 never opened, and the empty read was cached (2026-12-23)
+- **Symptom:** 第六話 wave 2 stopped on 'no damage'; cache said 無技能, the game showed 木符石加護 + ≥7 連擊盾.
+- **Cause:** OCR printed 【 as `[`, so the skill line counted as body text and was not tapped. The cache guard compared the `summary` array with a string, so it never refused a no-skill read.
+- **Fix:** titles match `【】[]`; `cacheable` guards both the write and the read; summaries show 保留; a title read as `[27連击盾` is ≥7; each card is read before and after expanding.
+- **Still open:** the skill panel scrolls, so a second skill's body can be cut off; only its title is read.
+- **Enforced by:** [code] `collapsedTitles`, `cacheable`; [test] `test/tos-stageinfo.test.mjs`.
+
+## P64: 攻前盾 stopped the run as 'no damage' (2026-12-23)
+- **Rule:** immune until the enemy's first attack.
+- **Fix:** `preStrike`; up to 4 zero-damage turns do not count as a stop.
+- **Enforced by:** [code] `parseRules`, `battleLoop`; [test] `test/tos-rules.test.mjs`.
+- **Still open:** the stage reader's OCR misses the red 第1階段 title on 莎布尼古拉絲, so phase 1 (where 攻前盾 sits) is not opened there; restart after the boss's first attack.

@@ -24,12 +24,13 @@ export function findChrome() {
     .find(existsSync) ?? null;
 }
 
-export async function launch({ chrome = findChrome(), extraArgs = [] } = {}) {
+// `headed` opens a window with the GPU on, for games that need real WebGL frame rates.
+export async function launch({ chrome = findChrome(), extraArgs = [], headed = false } = {}) {
   if (!chrome) throw new Error(CHROME_HINT);
   const profile = mkdtempSync(join(tmpdir(), 'game-lab-'));
   const proc = spawn(chrome, [
-    '--headless', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--disable-gpu', '--allow-file-access-from-files', ...extraArgs, 'about:blank',
+    ...(headed ? [] : ['--headless', '--disable-gpu']), '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--no-first-run', '--allow-file-access-from-files', ...extraArgs, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const wsUrl = await new Promise((resolve, reject) => {
     let buf = '';

@@ -321,6 +321,272 @@
     }
    ],
    "stable": true
+  },
+  "第四話": {
+   "title": "第四話",
+   "total": 3,
+   "waves": [
+    {
+     "enemies": [
+      {
+       "name": "聖神執傲BBS)",
+       "hp": 12800000,
+       "attack": 4543,
+       "defense": 620000,
+       "cd": 1,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "tee": false,
+        "plusColor": null,
+        "teeColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "attrGroups": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
+        "unknown": [],
+        "noRevisit": false,
+        "roleSlot": false,
+        "electric": false
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "聖神執傲BBS) @12,800,000%&4,543®620,000 >»【光符石加護】 Wave2CLEAR4|聖神執傲.塞墨勒 4 12,800,000 X 4,543 e 620,000 >【光符石加護】 LJ Wave2 CLEAR er 一|聖神執傲.塞墨勒CD1 @12,800,000%&4,543®620,000 >»【光符石加護】 Wave2CLEAR4"
+      }
+     ]
+    },
+    {
+     "enemies": [
+      {
+       "name": "BI\"",
+       "hp": 13200000,
+       "attack": 4628,
+       "defense": 660000,
+       "cd": 1,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "tee": false,
+        "plusColor": null,
+        "teeColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "attrGroups": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
+        "unknown": [],
+        "noRevisit": false,
+        "roleSlot": false,
+        "electric": false
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "BI\"CD1 @13,200,000%&4,628@660,000 Fr|AIBA© TS GD1 4 & e 13,200,000 4,628 660,000 | =|BI\"CD1 @13,200,000%&4,628@660,000 ~*~"
+      }
+     ]
+    },
+    {
+     "enemies": [
+      {
+       "name": "‧里昂COL",
+       "hp": 13800000,
+       "attack": 4739,
+       "defense": 690000,
+       "cd": 1,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "tee": false,
+        "plusColor": null,
+        "teeColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "attrGroups": 5,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [
+         "crack"
+        ],
+        "unknown": [],
+        "noRevisit": false,
+        "roleSlot": false,
+        "electric": false
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "‧里昂COL 613,800,0004,739®@690,000 >[2H100%) >¥ VY【首消25組屬性符石盾】@ 首批消除SS組屬性符石 才能對敵人造成傷害。|晨暉龍論‧.里昂 CD1 說 4 13,800,000 4,739 690,000 >[RE100%) >[HER] 【首消25組屬性符石盾】 首批消除=5組屬性符石 才能對敵人造成傷害。|晨龍諭里昂 613,800,0004,739®@690,000 >[2H100%) >【碎裂】aK 【首消組屬性符石盾】& 首批消除組屬性符石 才能對敵人造成傷害。"
+      }
+     ]
+    }
+   ],
+   "stable": true
+  },
+  "第五話": {
+   "title": "第五話",
+   "total": 3,
+   "waves": [
+    {
+     "enemies": [
+      {
+       "name": "神創-SR",
+       "hp": 10000000,
+       "attack": 9364,
+       "defense": 100000,
+       "cd": 2,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "tee": false,
+        "plusColor": null,
+        "teeColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "attrGroups": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
+        "unknown": [],
+        "noRevisit": false,
+        "roleSlot": false,
+        "electric": false
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "神創-SR 410,000,0009,364@100,000 >【突擊10%) >(Ark100%)|神創。SH CD2 4 10,000,000 9,364 e 100,000 >[210%) Mh, >100%) we|神創-SRCD2 410,000,0009,364@100,000 >[210%)a, >(Bik100%)v"
+      }
+     ]
+    },
+    {
+     "enemies": [
+      {
+       "name": "環光聖戰+淵索伊",
+       "hp": 14900000,
+       "attack": 4648,
+       "defense": 740000,
+       "cd": 1,
+       "rules": {
+        "clear": [
+         "L",
+         "D"
+        ],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "tee": false,
+        "plusColor": null,
+        "teeColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "attrGroups": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
+        "unknown": [],
+        "noRevisit": false,
+        "roleSlot": false,
+        "electric": false
+       },
+       "summary": [
+        "全消L",
+        "全消D"
+       ],
+       "text": "環光聖戰+淵索伊cD1 614,900,0004,648®740,000 Vv【全消盾-光、暗】sd ,首批消除場上 所有光及暗符石 能對敵人造成攻擊傷害 >否則敵人承受傷害變為1 (需消除光及暗符石)|環聖戰‧涅索伊 CD1 S 4 14,900,000 % 4,648 全 740,000 Vv ao 【全消盾-光、暗】 ALL *首批消除場上 所有光及暗符石 =>能對敵人造成攻擊傷害 =>否則敵人承受傷害變為1 (需消除光及暗符石)|環聖戰‧涅索伊ED1 @14,900,000%4,648@740,000 Vv【全消盾-光、暗】i ‧首批消除場上 所有光及暗符石 =>能對敵人造成攻擊傷害 "
+      }
+     ]
+    },
+    {
+     "enemies": [
+      {
+       "name": "傲然綻光‧烏瑞亞col",
+       "hp": 15300000,
+       "attack": 4729,
+       "defense": 850000,
+       "cd": 1,
+       "rules": {
+        "clear": [],
+        "avoid": [],
+        "minCombos": 0,
+        "plus": false,
+        "tee": false,
+        "plusColor": null,
+        "teeColor": null,
+        "minOrbs": [],
+        "attrs": 0,
+        "attrGroups": 0,
+        "startEnd": false,
+        "shape": false,
+        "ignore": false,
+        "accum": null,
+        "firstCombos": 0,
+        "needColors": [],
+        "noClear": [],
+        "soft": [],
+        "softClear": [],
+        "unsupported": [],
+        "unknown": [],
+        "noRevisit": false,
+        "roleSlot": false,
+        "electric": false
+       },
+       "summary": [
+        "無技能"
+       ],
+       "text": "傲然綻光‧烏瑞亞col @15,300,000%4,729@—850,000 >第1階段 >2BAER|cD1 4 15,300,000 S 4,729 850,000 >31BAER >第2階段|傲然綻光‧烏瑞亞CcD1 @4,729@—850,000 >3B1BAER >第2階段"
+      }
+     ]
+    }
+   ],
+   "stable": true
   }
  }
 }

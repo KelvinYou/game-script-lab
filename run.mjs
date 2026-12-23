@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const games = new Map([
   ['lepak-city', new URL('./games/lepak-city/run.mjs', import.meta.url)],
   ['tower-of-saviors', new URL('./games/tower-of-saviors/run.mjs', import.meta.url)],
+  ['initial-g', new URL('./games/initial-g/run.mjs', import.meta.url)],
   ['2048', new URL('./games/2048/run.mjs', import.meta.url)],
   ['plants-vs-zombies', new URL('./games/plants-vs-zombies/run.mjs', import.meta.url)],
 ]);

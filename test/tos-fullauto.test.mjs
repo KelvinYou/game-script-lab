@@ -33,13 +33,6 @@ test('full mode plays on through an unknown rule, a missing start/end and an uns
   assert.equal(logs.at(-1).reshuffle, true);   // no satisfying path: reshuffle instead of stopping
 });
 
-test('full mode keeps playing through turns without damage instead of stopping after 4', async () => {
-  const still = { b: BOARD, hp: { px: 600, bars: [{ x0: 200, y: 898, len: 600 }] } };
-  const { r, drags } = await fight({}, { full: true, maxTurns: 6 }, { states: Array(20).fill(still) });
-  assert.equal(r.stop, 'max turns');
-  assert.equal(drags(), 6);
-});
-
 test('comboCap: fewest combos with 1.5x margin over the remaining HP, from the last damaging turn', () => {
   // last turn: 6 combos took 40% → k = 40 / (6 * 2.25); 18% left needs k·c(1+0.25(c−1)) >= 27 (5 combos give 29.6)
   assert.deepEqual(comboCap(null, { turns: [{ combos: 6, dmgPct: 40 }], remainPct: 18 }), { maxCombos: 5 });
@@ -69,4 +62,25 @@ test('a found start/end pair constrains the drag path to start and end on those 
   const path = logs.find(l => l.path).path;
   assert.deepEqual(path[0], [0, 0]);
   assert.deepEqual(path.at(-1), [4, 5]);
+});
+
+test('full mode stops after 2 turns that leave the enemy bar untouched (P41)', async () => {
+  const hp = { px: 600, bars: [{ x0: 200, y: 898, len: 600 }] };
+  const states = [...Array(8)].map((_, i) => ({ b: i % 2 ? BOARD : [...BOARD].reverse().join(''), hp }));
+  const { r, drags } = await fight({}, { full: true, maxTurns: 8 }, { states });
+  assert.match(r.stop, /no damage for 2 turns/);
+  assert.equal(drags(), 2);
+});
+
+test('full mode hands back before moving when trap orbs are in play (P43)', async () => {
+  const { r, drags } = await fight({ unsupported: ['touch-trap'] }, { full: true });
+  assert.match(r.stop, /card skill/);
+  assert.equal(drags(), 0);
+});
+
+test('full mode stops when the enemy bar is unreadable for 3 turns (P44)', async () => {
+  const states = [...Array(8)].map((_, i) => ({ b: i % 2 ? BOARD : [...BOARD].reverse().join(''), hp: { px: 0, bars: [] } }));
+  const { r, drags } = await fight({}, { full: true, maxTurns: 8 }, { states });
+  assert.match(r.stop, /no (proof of )?damage/);
+  assert.ok(drags() <= 3, `dragged ${drags()} times`);
 });

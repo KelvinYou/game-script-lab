@@ -5,6 +5,9 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pixel, savePng, colorDist, meanColor, dhash } from './screen.mjs';
 import { mergeRules, parseRules } from './rules.mjs';
+import { readElectric, FRAMES } from './electric.mjs';
+import { burnCells, bombCells } from './burn.mjs';
+import { lockedSlots, planPull, pullPoints, PULL_ORDER } from './roleslot.mjs';
 import { readBoard, toHsv, GEOM } from './snap.mjs';
 import { shapeCells } from './shape.mjs';
 import { startEndCells } from './startend.mjs';
@@ -135,7 +138,7 @@ export const stageRules = (stage, wave) => {
 // that did damage. Needs 1.5× the remaining HP. Rules that ask for combos, colours or shapes are never capped.
 const comboDmg = c => c * (1 + 0.25 * (c - 1));
 export function comboCap(rules, history) {
-  const constrained = rules && (rules.minCombos || rules.firstCombos || rules.needColors?.length || rules.attrs || rules.clear.length || rules.minOrbs?.length || rules.plus || rules.shape || rules.accum);
+  const constrained = rules && (rules.tee || rules.minCombos || rules.firstCombos || rules.needColors?.length || rules.attrs || rules.clear.length || rules.minOrbs?.length || rules.plus || rules.ell || rules.shape || rules.accum);
   const last = history?.turns?.findLast(t => t.dmgPct > 0 && t.combos > 0);
   if (constrained || !last || !(history.remainPct > 0)) return {};
   const k = last.dmgPct / comboDmg(last.combos);
@@ -158,7 +161,7 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
   if (shotDir) mkdirSync(shotDir, { recursive: true });
   let s = await settle();
   if (!s.board) return { stop: 'no battle board', turns: 0, wave: 0 };
-  let reshuffles = 0, wave = 1, rules = null, waveStart = s.enemy, stuck = 0, rulesReadAt = -1;
+  let accumTurns = 0, preStrikeTurns = 0, reshuffles = 0, short = 0, wave = 1, rules = null, waveStart = s.enemy, stuck = 0, rulesReadAt = -1, noProof = 0;
   // Team attributes once per fight (P27), logged on every turn. The colour bonus is off unless deps.teamWeight > 0:
   // the simulator found it costs damage under the plain formula (P29); colour-conditional leader skills need it.
   const team = (deps.readTeam ?? readTeam)(s.f), colors = teamColors(team);
@@ -220,13 +223,32 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
     if (!(waveStart?.px > 0) && before?.px > 0) waveStart = before;
     history.remainPct = waveStart?.px > 0 && before?.px > 0 ? Math.min(100, 100 * before.px / waveStart.px) : 0;
     // X符石無法被消除: those orbs can move but never match; 'x' is such an orb for the solver.
-    const board = parseBoard(s.board).map(c => rules?.noClear?.includes(c) ? 'x' : c);
-    const ruleBonus = rules ? deps.buildBonus(rules, s.board) : null;
+    // 電擊符石 move every turn and animate, so they are read from several frames here (P52).
+    let zap = [];
+    if (rules?.electric) {
+      const frames = [];
+      for (let k = 0; k < FRAMES; k++) { frames.push(capture()); await sleep(120); }
+      const e = (deps.readElectric ?? readElectric)(frames);
+      zap = e.cells;
+      if (zap.length > 4 || /\?/.test(e.board)) return { stop: `electric orbs not read: ${zap.length} cells, board ${e.board}`, turns: turn - 1, wave, rules };
+      s = { ...s, board: e.board };
+    }
+    const edge = full && rules?.edgeBurn ? [0, 6, 12, 18, 24, 5, 11, 17, 23, 29] : [];   // never dragged through; they can still match (P65)
+    const blocked = [...zap, ...edge];
+    const turnRules = zap.length ? { ...rules, mustCells: zap } : rules;
+    // Burning cells are read from the frame like the other board marks: '?' is never entered and never counted (P62).
+    const fire = full && s.f?.px ? (deps.burnCells ?? burnCells)(s.f) : [];
+    const bombs = full && s.f?.px ? (deps.bombCells ?? bombCells)(s.f) : [];
+    const board = parseBoard(s.board).map((c, i) => fire.includes(i) || bombs.includes(i) ? '?' : rules?.noClear?.includes(c) ? 'x' : c);
+    const ruleBonus = rules ? deps.buildBonus(turnRules, s.board) : null;
     const bonusFn = ruleBonus && attrBonus ? (b, e) => ruleBonus(b, e) + attrBonus(b, e) : ruleBonus ?? attrBonus;
     // Shape shield: the outline changes every turn, so read it from this frame (P19).
-    const shape = rules?.shape ? (deps.shapeCells ?? shapeCells)(s.f) : null;
+    const shape = rules?.shape || full ? (deps.shapeCells ?? shapeCells)(s.f) : null;   // the frame on the board is proof enough, even when the rule text was missed (P47)
     // 起結有序: the GO cell and the end marker move every turn, so read them from this frame too (P23).
-    const se = rules?.startEnd ? (deps.startEndCells ?? startEndCells)(s.f) : null;
+    // full mode reads the GO/end marks from the frame even when the rule text was missed (P42); the detector is strict.
+    const se = rules?.startEnd || full ? (deps.startEndCells ?? startEndCells)(s.f) : null;
+    // Touch-trap orbs (電擊 etc.) end a drag or zero the attack; the answer is usually an active skill, so hand back (P43).
+    if (full && rules?.unsupported?.includes('touch-trap')) return { stop: 'trap orbs: decide which card skill to cast before moving', turns: turn - 1, wave, rules };
     // No vortex found yet: keep one full-size frame per wave, the calibration material startend.mjs still lacks.
     if (rules?.startEnd && !se && shotDir && !rules.startEndShot) { rules.startEndShot = savePng(s.f, join(shotDir, `startend-w${wave}-t${turn}.png`)); }
     if (rules?.startEnd && !se && !full) {
@@ -238,19 +260,32 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
       return { stop: 'needs a human: shape outline not found', turns: turn - 1, wave, rules };
     }
     const cap = comboCap(rules, history), comboCapUsed = cap.maxCombos ?? null;
-    const r = solve(board, { maxSteps, diagonal, bonusFn, beam: ruleBonus || shape ? 2500 : 600, ...(shape ? { shape, shapeFixed: true } : {}), ...(se ? { start: se.start, end: se.end } : {}), ...cap });
+    const noRevisit = !!rules?.noRevisit;
+    // 角色符石地型盾: the move is a card pull that ends on a gold-framed cell; without one the hit is 0 (P48).
+    let pull = null;
+    if (rules?.roleSlot) {
+      const slots = (deps.lockedSlots ?? lockedSlots)(s.f);
+      const cols = PULL_ORDER.filter(c => 'WFELD'.includes(team[c]));
+      for (let k = 0; k < cols.length && !pull && slots.length; k++) { const col = cols[(turn - 1 + k) % cols.length]; pull = planPull(board, slots, col, team[col], { noRevisit }); }
+      if (!pull) return { stop: 'character orb shield: no framed cell, card or path found', turns: turn - 1, wave, rules };
+    }
+    // 五屬 + 反首消 needs a set-up cascade: a longer, wider search finds it, about 2 s (P49).
+    const cascade = !!((rules?.attrs && rules.avoid?.length) || rules?.attrGroups >= 5 || rules?.clear?.length >= 2 || rules?.ell);
+    const r = pull ?? solve(board, { blocked, maxSteps: cascade || zap.length ? Math.max(maxSteps, 42) : maxSteps, diagonal, noRevisit, bonusFn, beam: cascade ? 12000 : zap.length ? 5000 : ruleBonus || shape ? 2500 : 600, ...(shape ? { shape, shapeFixed: true } : {}), ...(se ? { start: se.start, end: se.end } : {}), ...cap });
     let ok = r.path.length >= 2;   // empty when no path within maxSteps reaches a required end cell
-    if (rules && ok) {
+    if (rules && ok && !pull) {
       const nb = applyPath(board, r.path), tot = {};
       for (const c of s.board) tot[c] = (tot[c] ?? 0) + 1;
-      ok = deps.satisfied(rules, nb, evaluate(nb), tot);
+      ok = deps.satisfied(turnRules, nb, evaluate(nb), tot);
     }
     let reshuffle = false;
     if (!ok && (force || full)) {
       // No move can satisfy the rules this turn (e.g. fewer than 5 orbs of the shield colour). Reshuffle: most
       // combos, but keep the shield colour on the board so skyfall can top it up.
-      const keep = rules.plusColor ?? null;
-      const resolve = solve(board, { maxSteps, diagonal, beam: 600, bonusFn: keep ? nb => -findCombos(nb).flat().filter(i => nb[i] === keep).length * 1e5 : null });
+      // Also keep scarce shield colours (so they add up) and avoided ones (clearing them draws a counter-attack).
+      const scarce = [...(rules.ell && board.filter(x => x === rules.ellColor).length < 5 ? [rules.ellColor] : []), ...(rules.clear ?? []), ...(rules.attrs === 5 ? 'WFELD' : '')].filter(c => board.filter(x => x === c).length < 3);
+      const keep = new Set([rules.plusColor, ...scarce, ...(rules.clear?.length >= 2 ? rules.clear : []), ...(rules.avoid ?? [])].filter(Boolean));
+      const resolve = solve(board, { maxSteps, diagonal, noRevisit, blocked, beam: 600, bonusFn: keep.size ? nb => -findCombos(nb).flat().filter(i => keep.has(nb[i])).length * 1e5 : null });
       Object.assign(r, resolve); reshuffle = true;
     }
     times.solveMs = Date.now() - t;
@@ -260,7 +295,7 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
     }
 
     t = Date.now();
-    const out = await touch.drag(r.path.map(p => cellCenter(p, GEOM)), { stepMs: 9 });
+    const out = await touch.drag(pull ? pullPoints(pull) : r.path.map(p => cellCenter(p, GEOM)), { stepMs: pull ? 12 : 9 });
     times.dragMs = Date.now() - t;
 
     const shot = shotDir ? savePng(s.f, join(shotDir, `w${wave}-t${turn}.png`), null, 4) : null;
@@ -269,12 +304,20 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
     times.waitMs = s.ms;
     const after = s.enemy;
     const newWave = s.board && waveChanged(before, after);
-    reshuffles = reshuffle ? reshuffles + 1 : 0;
+    // 全消 or 五屬 with only 1 or 2 orbs of a needed colour on the board cannot be met by any move: waiting for skyfall is not a
+    // failure to play the mechanic (P51). Give it a limit of its own.
+    const orbs = c => [...prevBoard].filter(x => x === c).length;
+    const starved = reshuffle && !!((rules?.ell && orbs(rules.ellColor) < 5) || rules?.clear?.length >= 2 || (rules?.unsupported?.includes('crack') && prevBoard.includes('?')) || zap.some(i => orbs(prevBoard[i]) < 3) || rules?.clear?.some(c => orbs(c) > 0 && orbs(c) < 3) || (rules?.attrs === 5 && [...'WFELD'].some(c => orbs(c) < 3)));
+    short = starved ? short + 1 : 0;
+    reshuffles = !reshuffle ? 0 : starved ? reshuffles : reshuffles + 1;
     stuck = !s.board || newWave ? 0 : reshuffle ? stuck : noDamage(before, after) ? stuck + 1 : 0;   // a reshuffle is expected to do nothing
+    // Proof of damage = the bar read before AND after, and it shrank. Unreadable bars are not proof (P44).
+    noProof = !s.board || (before.px > 0 && after.px > 0 && before.px - after.px > 6) ? 0 : starved ? noProof : noProof + 1;
     log({
       cmd: 'battle', runId, wave, turn, board: prevBoard, path: r.path,
-      rules: compact(rules), shape, satisfied: ok, reshuffle,
-      predicted: { combos: r.combos, firstWave: r.firstWave, steps: r.steps, residual: evaluate(applyPath(board, r.path)).board.join('') },
+      rules: compact(rules), shape, satisfied: ok, reshuffle, electric: zap,
+      predicted: { combos: r.combos, firstWave: r.firstWave, steps: r.steps, residual: evaluate(applyPath(pull?.board ?? board, r.path)).board.join('') },
+      pulledCard: pull ? pull.col + 1 : null,
       afterBoard: s.board || null,   // post-skyfall board: surviving orbs vs predicted.residual measures solver accuracy, new orbs measure skyfall
       enemy: { before: before.px, after: s.board ? after.px : null, bars: before.bars.length, dmgPct: s.board && !newWave && before.px ? Math.round(100 * (before.px - after.px) / before.px) : null },
       team, teamPct, stuck, reshuffles, maxCombos: comboCapUsed, startEnd: se, shot, samples: out.samples,
@@ -282,11 +325,40 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
     });
     history.turns.push({ combos: r.combos, dmgPct: s.board && !newWave && before.px && waveStart?.px > 0 ? 100 * (before.px - after.px) / waveStart.px : null });
     if (!s.board) return { stop: 'board gone (battle over or popup)', turns: turn, wave };
+    // A wave killed in one hit is followed by an identical full bar, so it reads as "no damage". Before believing that,
+    // ask the pause menu which wave this is; the old wave's rules on a new enemy cost a turn each (P50).
+    if ((stuck || noProof >= 2) && deps.loadStage && deps.stage) {
+      const now = await deps.loadStage().catch(() => null);
+      s = await settle();
+      if (now?.current > wave) {
+        log({ cmd: 'battle', runId, turn, event: 'wave advanced (from the pause menu)', from: wave, wave: now.current });
+        wave = now.current; rules = null; waveStart = s.enemy; stuck = 0; noProof = 0; reshuffles = 0; rulesReadAt = -1; history.turns = [];
+        continue;
+      }
+      if (!s.board) return { stop: 'board gone after reading stage info', turns: turn, wave };
+      // The skill OCR drops lines now and then (P54): add whatever this read saw that the first one missed.
+      const again = stageRules(now, wave);
+      if (rules && again) { rules = mergeRules([rules, again]); deps.stage = now; }
+    }
     // Enemy bars gone after damage: the wave was cleared; the next wave's rules are unknown (P19).
     const cleared = s.board && before.px > 0 && after.px === 0;
-    if (cleared || newWave) { wave = deps.stage?.total ? Math.min(wave + 1, deps.stage.total) : wave + 1; rules = null; waveStart = after; stuck = 0; rulesReadAt = -1; history.turns = []; }
+    if (cleared || newWave) {
+      // An effect over the enemy bar reads as "gone": the pause menu says which wave this really is (P55).
+      const now = deps.stage && deps.loadStage ? await deps.loadStage({ currentOnly: true }).catch(() => null) : null;
+      if (now) s = await settle();
+      const next = now?.current ?? (deps.stage?.total ? Math.min(wave + 1, deps.stage.total) : wave + 1);
+      if (next !== wave) { wave = next; rules = null; waveStart = s.enemy ?? after; stuck = 0; noProof = 0; rulesReadAt = -1; history.turns = []; }
+      if (!s.board) return { stop: 'board gone after reading stage info', turns: turn, wave };
+    }
     if (!useRules && stuck >= 2) return { stop: 'no damage for 2 turns; read the enemy rules', turns: turn, wave };
-    if (full) continue;   // full mode: play on until the board is gone (win, death or max turns)
+    // full mode plays through unknown rules, but 2 turns without damage (累積 shields build up, so they are exempt) means a mechanic it cannot do (skill, enhanced orbs): stop and say so (P41).
+    accumTurns = rules?.accum ? accumTurns + 1 : 0;
+    preStrikeTurns = rules?.preStrike ? preStrikeTurns + 1 : 0;
+    const building = (!!rules?.accum && accumTurns <= 8) || (!!rules?.preStrike && preStrikeTurns <= 4);
+    if (full && (stuck >= 2 || reshuffles >= 2) && !building) return { stop: 'no damage for 2 turns; check the enemy skills and the team active skills', turns: turn, wave, rules };
+    if (short >= 6) return { stop: 'fewer than 3 orbs of a shield colour for 6 turns; needs a card skill', turns: turn, wave, rules };
+    if (full && noProof >= 3 && !building) return { stop: 'no proof of damage for 3 turns (enemy bar unchanged or unreadable)', turns: turn, wave, rules };
+    if (full) continue;
     if (reshuffles >= 8) return { stop: 'reshuffled 8 times and the shield rule is still not reachable; needs a human', turns: turn, wave, rules };
     if (stuck >= 4) return { stop: 'no damage for 4 turns even with the rules re-read; needs a human', turns: turn, wave, rules };
   }
