@@ -54,3 +54,5 @@
 {"at":"2026-12-18T10:11:47.379Z","game":"plants-vs-zombies","task":"web-level-48","policy":"agent.js","n":1,"metrics":{"score":0,"gameTime":79806,"realSec":177,"scoreStd":0}}
 {"at":"2026-12-18T10:13:51.629Z","game":"plants-vs-zombies","task":"web-level-49","policy":"agent.js","n":1,"metrics":{"score":0,"gameTime":54375,"realSec":119,"scoreStd":0}}
 {"at":"2026-12-18T10:14:20.727Z","game":"plants-vs-zombies","task":"web-level-50","policy":"agent.js","n":1,"metrics":{"score":0,"gameTime":12121,"realSec":23,"scoreStd":0}}
+{"at":"2026-12-22T07:43:20.541Z","game":"initial-g","task":"sim-lap","policy":"line-follower","n":1,"metrics":{"score":1,"seconds":468.2583333330718,"wallHits":1500}}
+{"at":"2026-12-22T09:15:45.911Z","game":"initial-g","task":"sim-lap","policy":"beam","n":1,"metrics":{"score":1,"seconds":443.325,"wall":4314}}
