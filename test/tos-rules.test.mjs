@@ -155,3 +155,11 @@ test('P65: 力的印記 is an accumulating shield and 燃燒之地 marks both ed
   assert.deepEqual(r.accum, { color: 'W', n: 5 });
   assert.equal(r.edgeBurn, true);
 });
+
+test('≥12連擊盾 cannot fit the first wave: play for most combos (P68)', () => {
+  const r = parseRules('【首消≥5組屬性符石盾】【≥12連擊盾】');
+  assert.equal(r.maxOut, true);
+  assert.equal(r.firstCombos, 0);
+  assert.equal(r.minCombos, 0);
+  assert.equal(r.attrGroups, 5);
+});

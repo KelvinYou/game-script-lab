@@ -204,3 +204,17 @@ test('battle prep picks the friend first, then starts; opening a stage resets it
 test('the stage-category menu is left with back, not read as a dimmed board (P39)', () => {
   assert.equal(decide(obs('育成訓練 古神遺跡 大型活動 遺跡特許 育成訓練')).id, 'stage-category');
 });
+
+test('unfinished-battle dialog resumes and never taps 放棄 (P65)', async () => {
+  const o = obs('戰鬥尚未結束 你有還未結束的戰鬥 繼續 放棄', { black: false, lines: [{ text: '繼續', center: [335, 1415] }, { text: '放棄', center: [740, 1415] }] });
+  const d = decide(o);
+  assert.equal(d.id, 'resume-battle');
+  const taps = [];
+  await d.rule.act(o, { tapLine: l => taps.push(l.text), tap: () => taps.push('xy') });
+  assert.deepEqual(taps, ['繼續']);
+});
+
+test('the news notice is closed with 確定 (P67)', () => {
+  assert.equal(decide(obs('系統訊息 你有新情報! 確定', { black: false })).id, 'news-notice');
+  assert.equal(decide(obs('簽到獎賞 確定', { black: false })).id, 'news-notice');
+});

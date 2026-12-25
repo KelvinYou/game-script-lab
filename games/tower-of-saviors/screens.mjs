@@ -47,6 +47,26 @@ export const SCREENS = [
     act: () => 'wait',
   },
   {
+    id: 'news-notice',
+    // 系統訊息「你有新情報！」and the daily 簽到獎賞: one 確定 button (P67).
+    when: o => o.has(/你有新情報|簽到獎[賞勵]/),
+    act: (o, io) => {
+      const ok = o.line(/^確定$/);
+      if (ok) io.tapLine(ok); else io.tap(537, 1316);
+      return 'close news notice';
+    },
+  },
+  {
+    id: 'resume-battle',
+    // 戰鬥尚未結束, shown after the game restarts: 繼續 keeps the loot and stamina; 放棄 is never tapped (P65).
+    when: o => o.has(/戰鬥尚未結束|未結束的戰鬥/),
+    act: (o, io) => {
+      const go = o.line(/^繼續$/);
+      if (go) io.tapLine(go); else io.tap(335, 1415);
+      return 'resume unfinished battle';
+    },
+  },
+  {
     id: 'black-transition',
     // Scene change (battle → result, result → menu): the whole frame is black for a few seconds. Nothing to tap.
     when: o => o.colorNear([0, 0, 1080, 2340], [0, 0, 0], 14),

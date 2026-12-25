@@ -397,3 +397,30 @@ Key was `第N話` + the name after it ("閱進核心之地戰鬥" / "進核心�
 - **Fix:** `preStrike`; up to 4 zero-damage turns do not count as a stop.
 - **Enforced by:** [code] `parseRules`, `battleLoop`; [test] `test/tos-rules.test.mjs`.
 - **Still open:** the stage reader's OCR misses the red 第1階段 title on 莎布尼古拉絲, so phase 1 (where 攻前盾 sits) is not opened there; restart after the boss's first attack.
+
+## P65: 戰鬥尚未結束 dialog waited out as a dark frame (2026-12-24)
+- **Symptom:** after a game restart the bot logged `dark-wait` on the resume dialog until the stuck guard.
+- **Fix:** `resume-battle` screen rule taps 繼續, never 放棄.
+- **Enforced by:** [code] `screens.mjs`; [test] `test/tos-screens.test.mjs`.
+
+## P66: looks stuck: every 0-damage turn rescans the whole stage, about 14 min (2026-12-24)
+- **Symptom:** the phone sits on 關卡資訊 opening enemy cards; no runlog line for minutes. 第六話 stage read logged `ms: 833082`, `stable: false`; turn 1 on wave 3 did 0 damage (653 → 653) and the pause menu was opened for a full read again.
+- **Cause:** the check for "did the wave advance" (P50) calls `loadStage()` with no option, so it reads every wave and every skill, up to 3 passes. Only `currentOnly` is needed for the wave number. The read is never cached (unstable, boss shows 無技能), so each one starts over.
+- **Also seen:** wave 3 read as HP 9,873 / ATK 930,000 / DEF 10; the card shows 15,400,000 / 9,873 / 930,000 (the HP was dropped and the numbers shifted left). `mergeScans` kept it.
+- **Also:** this is a repeat of the slow-read side of P65's scroll-and-expand: more views per card, more OCR per view.
+- **Fix:** the recheck asks `currentOnly`; if the wave did not change it rereads only that wave (`onlyWave`), once per wave. Numbers with ATK > HP and DEF < 1000 are dropped.
+- **Enforced by:** [code] `battleLoop`, `loadStage`, `mergeScans`; [test] `test/tos-stageinfo.test.mjs`.
+- **Root cause of the slowness:** `expandSkills` stopped scrolling only when two OCR texts were identical, which noise prevents, so cards ran up to 14 rounds (inferred from code and timing). Now it compares pixels (`sameView`).
+- **Also fixed:** a fight reads one wave at a time (`lazy`), one pass, instead of every wave up to 3 times.
+
+## P67: stopped on the 你有新情報 notice (2026-12-24)
+- **Fix:** `news-notice` screen rule taps 確定, also for the daily 簽到獎賞 popup that stopped the next run.
+- **Enforced by:** [code] `screens.mjs`; [test] `test/tos-screens.test.mjs`.
+- **Also open:** a phased boss can still read wrong after the P66 speed-up: one boss card logged HP 0 and 無技能 while the battle screen showed skill icons. The fight was won anyway.
+
+## P68: ≥12連擊盾 solved as 12 combos in the first wave (2026-12-24)
+- **Symptom:** story boss 夢魘・時崎狂三: every turn `satisfied: false`, low-combo reshuffles, stop on 'no damage'.
+- **Cause:** P32 sets `firstCombos` for every ≥N連擊盾; 30 orbs hold at most 10 first-wave combos.
+- **Fix:** N > 10 sets `maxOut` (most combos, no combo cap; skyfall counts). N <= 10 unchanged.
+- **Still open:** 12 combos then depends on skyfall; a card skill may be needed. While reading skills, a tap on card 2 was followed by vine frames on the board; it may have cast the skill (not confirmed). Long-press to read, do not tap.
+- **Enforced by:** [code] `parseRules`, `comboCap`; [test] `test/tos-rules.test.mjs`.

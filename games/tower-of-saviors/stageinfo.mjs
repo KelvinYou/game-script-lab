@@ -87,6 +87,16 @@ export function openStageDb(file = STAGES_FILE) {
   };
 }
 
+// Has the panel stopped moving? Pixels, not OCR text: OCR noise differs on identical views, so a text compare never ended (P66).
+export function sameView(a, b, [x0, y0, w, h]) {
+  let diff = 0, n = 0;
+  for (let y = y0; y < y0 + h; y += 4) for (let x = x0; x < x0 + w; x += 4, n++) {
+    const i = (y * a.w + x) * 4;
+    if (Math.abs(a.px[i] - b.px[i]) + Math.abs(a.px[i + 1] - b.px[i + 1]) + Math.abs(a.px[i + 2] - b.px[i + 2]) > 60) diff++;
+  }
+  return diff < n * 0.005;
+}
+
 // Pure: the title lines (【skill】 or 第N階段) that are collapsed: a skill with no text right under it, a phase followed by
 // another phase or nothing (an open phase is followed by its own skills).
 export function collapsedTitles(lines) {
@@ -120,7 +130,9 @@ export function mergeScans(scans) {
       const best = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
       const chosen = pool.find(c => key(c) === best);
       const rules = mergeRules(cands.map(c => c.rules));
-      return { ...chosen, rules, summary: summarize(rules) };
+      // Attack above HP with a tiny defence means the HP line was dropped and the numbers moved left (P66).
+      const shifted = chosen.attack > chosen.hp && chosen.defense < 1000;
+      return { ...chosen, ...(shifted && { hp: null, attack: null, defense: null }), rules, summary: summarize(rules) };
     }),
   }));
 }
@@ -151,7 +163,7 @@ export async function loadStage(io = {}) {
   // is tapped once only, so an open section can never be closed by a second tap. Returns every view's text.
   const expandSkills = async (f, rect) => {
     const seen = new Set(), texts = [];
-    let phased = false, last = '';
+    let phased = false, last = null;
     for (let round = 0; round < 14; round++) {
       const lines = mergeLines(...[6, 11].map(psm => ocr(f, rect, { psm }))).filter(l => l.center[0] < 760);
       const todo = collapsedTitles(lines).filter(t => !seen.has(t.text));
@@ -164,10 +176,9 @@ export async function loadStage(io = {}) {
         await sleep(250); f = capture();
         continue;
       }
-      if (!seen.size) break;
-      const text = read(f, rect);
-      if (text === last) break;
-      texts.push(last = text);
+      if (!seen.size || (last && sameView(last, f, rect))) break;
+      texts.push(read(f, rect));
+      last = { w: f.w, px: Buffer.from(f.px) };
       swipe(rect[1] + rect[3] - 60, rect[1] + 120); await sleep(900); f = capture();
     }
     return { f, texts };
@@ -180,15 +191,17 @@ export async function loadStage(io = {}) {
   const basic = parseBasic(ocr(capture(), BASIC_RECT, { psm: 6 }).map(l => l.text).join(''));
   if (!basic.total) { await close(); return null; }
   if (io.currentOnly) { await close(); return { current: basic.current, total: basic.total }; }
-  const hit = basic.title ? db.get(basic.title) : null;
-  if (hit && hit.total === basic.total && cacheable(hit)) { await close(); return { ...hit, current: basic.current, cached: true, ms: Date.now() - t0 }; }
+  const hit = basic.title && !io.onlyWave ? db.get(basic.title) : null;
+  // lazy: only the wave being fought has to be in the cache.
+  const part = io.lazy && hit?.waves[basic.current - 1];
+  if (hit && hit.total === basic.total && cacheable(part ? { waves: [part] } : hit)) { await close(); return { ...hit, current: basic.current, cached: true, ms: Date.now() - t0 }; }
   tap(...TAB_STAGE); await sleep(400);
   let open = basic.current - 1;
   // One full pass over every wave. OCR on this screen is not stable from run to run (a boss read right once and as
   // "無技能" with another HP the next time, 2026-12-18), so a result counts only when two passes agree.
-  const scanOnce = async () => {
+  const scanOnce = async (indices = [...Array(basic.total).keys()]) => {
     const waves = [];
-    for (let i = 0; i < basic.total; i++) {
+    for (const i of indices) {
       if (i !== open) { tap(540, headerY(i, open)); open = i; await sleep(350); }
       // The accordion animates (about 1 s for a 924 px block): poll until the portraits are drawn instead of trusting one frame.
       const py = headerY(i, open) + PORTRAIT_DY;
@@ -211,6 +224,18 @@ export async function loadStage(io = {}) {
     fixGluedHp(waves);
     return waves;
   };
+  // A recheck needs one wave, once (P66): the whole stage takes minutes. Other waves stay empty; never cached.
+  if (io.onlyWave || io.lazy) {
+    const i = open, [wave] = mergeScans([await scanOnce([i])]);
+    await close();
+    const waves = Array.from({ length: basic.total }, (_, k) => (k === i ? wave : { enemies: [] }));
+    if (io.lazy && basic.title && cacheable({ waves: [wave] })) {
+      const kept = hit?.total === basic.total ? [...hit.waves] : [...waves];
+      kept[i] = wave;
+      db.put(basic.title, { title: basic.title, total: basic.total, waves: kept });
+    }
+    return { title: basic.title, total: basic.total, waves, current: basic.current, cached: false, ms: Date.now() - t0 };
+  }
   const sig = ws => JSON.stringify(ws.map(w => w.enemies.map(e => [e.hp, e.attack, e.defense, { ...e.rules, unknown: e.rules.unknown.length }])));
   const scans = [await scanOnce()];
   let stable = false;

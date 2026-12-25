@@ -138,7 +138,7 @@ export const stageRules = (stage, wave) => {
 // that did damage. Needs 1.5× the remaining HP. Rules that ask for combos, colours or shapes are never capped.
 const comboDmg = c => c * (1 + 0.25 * (c - 1));
 export function comboCap(rules, history) {
-  const constrained = rules && (rules.tee || rules.minCombos || rules.firstCombos || rules.needColors?.length || rules.attrs || rules.clear.length || rules.minOrbs?.length || rules.plus || rules.ell || rules.shape || rules.accum);
+  const constrained = rules && (rules.tee || rules.maxOut || rules.minCombos || rules.firstCombos || rules.needColors?.length || rules.attrs || rules.clear.length || rules.minOrbs?.length || rules.plus || rules.ell || rules.shape || rules.accum);
   const last = history?.turns?.findLast(t => t.dmgPct > 0 && t.combos > 0);
   if (constrained || !last || !(history.remainPct > 0)) return {};
   const k = last.dmgPct / comboDmg(last.combos);
@@ -161,7 +161,7 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
   if (shotDir) mkdirSync(shotDir, { recursive: true });
   let s = await settle();
   if (!s.board) return { stop: 'no battle board', turns: 0, wave: 0 };
-  let accumTurns = 0, preStrikeTurns = 0, reshuffles = 0, short = 0, wave = 1, rules = null, waveStart = s.enemy, stuck = 0, rulesReadAt = -1, noProof = 0;
+  let accumTurns = 0, preStrikeTurns = 0, reshuffles = 0, short = 0, wave = 1, rules = null, waveStart = s.enemy, stuck = 0, rulesReadAt = -1, noProof = 0, rechecked = 0;
   // Team attributes once per fight (P27), logged on every turn. The colour bonus is off unless deps.teamWeight > 0:
   // the simulator found it costs damage under the plain formula (P29); colour-conditional leader skills need it.
   const team = (deps.readTeam ?? readTeam)(s.f), colors = teamColors(team);
@@ -169,7 +169,7 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
   const history = { turns: [], remainPct: 0 };   // this wave's turns, for comboCap
   // Whole-stage rules once per fight (cached by stage title), so no wave needs a long-press (P21).
   if (useRules && deps.loadStage && deps.stage === undefined) {
-    try { deps.stage = await deps.loadStage(); } catch (e) { deps.stage = null; log({ cmd: 'battle', runId, event: 'stage info failed', error: String(e.message ?? e).slice(0, 200) }); }
+    try { deps.stage = await deps.loadStage({ lazy: true }); } catch (e) { deps.stage = null; log({ cmd: 'battle', runId, event: 'stage info failed', error: String(e.message ?? e).slice(0, 200) }); }
     if (deps.stage) { wave = deps.stage.current ?? 1; log({ cmd: 'battle', runId, event: 'stage info', title: deps.stage.title, cached: deps.stage.cached, stable: deps.stage.stable, ms: deps.stage.ms, waves: deps.stage.waves.map(w => w.enemies.map(e => ({ hp: e.hp, atk: e.attack, def: e.defense, summary: e.summary }))) }); }
     s = await settle();
     if (!s.board) return { stop: 'board gone after reading stage info', turns: 0, wave };
@@ -183,6 +183,14 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
 
     // Rules: once per wave, again after 2 turns without damage (P11).
     if (useRules && (!rules || (stuck >= 2 && rulesReadAt < turn - 2))) {
+      // The stage is read one wave at a time, when the wave is reached (P66).
+      if (!rules && deps.stage?.waves && !deps.stage.waves[wave - 1]?.enemies.length && deps.loadStage) {
+        const got = (await deps.loadStage({ lazy: true }).catch(() => null))?.waves?.[wave - 1];
+        if (got?.enemies.length) deps.stage.waves[wave - 1] = got;
+        s = await settle();
+        if (!s.board) return { stop: 'board gone after reading stage info', turns: turn - 1, wave };
+        before = s.enemy;
+      }
       const t = Date.now();
       const fromStage = !rules ? stageRules(deps.stage, wave) : null;
       if (fromStage) { rules = fromStage; times.rulesSource = 'stage'; times.rulesMs = 0; rulesReadAt = turn; }
@@ -328,7 +336,7 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
     // A wave killed in one hit is followed by an identical full bar, so it reads as "no damage". Before believing that,
     // ask the pause menu which wave this is; the old wave's rules on a new enemy cost a turn each (P50).
     if ((stuck || noProof >= 2) && deps.loadStage && deps.stage) {
-      const now = await deps.loadStage().catch(() => null);
+      const now = await deps.loadStage({ currentOnly: true }).catch(() => null);
       s = await settle();
       if (now?.current > wave) {
         log({ cmd: 'battle', runId, turn, event: 'wave advanced (from the pause menu)', from: wave, wave: now.current });
@@ -337,8 +345,14 @@ export async function battleLoop(deps, { maxTurns = 60, rules: useRules = true, 
       }
       if (!s.board) return { stop: 'board gone after reading stage info', turns: turn, wave };
       // The skill OCR drops lines now and then (P54): add whatever this read saw that the first one missed.
-      const again = stageRules(now, wave);
-      if (rules && again) { rules = mergeRules([rules, again]); deps.stage = now; }
+      // Once per wave, and only this wave's cards: a full read took 14 minutes (P66).
+      if (rules && rechecked !== wave) {
+        rechecked = wave;
+        const again = stageRules(await deps.loadStage({ onlyWave: true }).catch(() => null), wave);
+        s = await settle();
+        if (!s.board) return { stop: 'board gone after reading stage info', turns: turn, wave };
+        if (again) rules = mergeRules([rules, again]);
+      }
     }
     // Enemy bars gone after damage: the wave was cleared; the next wave's rules are unknown (P19).
     const cleared = s.board && before.px > 0 && after.px === 0;

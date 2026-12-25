@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseEnemyCard, parseBasic, portraitXs, headerY, countPortraits, loadStage, openStageDb, GEAR, TAB_BASIC, TAB_STAGE, CLOSE } from '../games/tower-of-saviors/stageinfo.mjs';
+import { parseEnemyCard, parseBasic, portraitXs, headerY, countPortraits, loadStage, openStageDb, sameView, GEAR, TAB_BASIC, TAB_STAGE, CLOSE } from '../games/tower-of-saviors/stageinfo.mjs';
 import { redCount, markedXs, clearFocus, MARK_MIN } from '../games/tower-of-saviors/focus.mjs';
 import { battleLoop, stageRules } from '../games/tower-of-saviors/battle.mjs';
 
@@ -117,6 +117,36 @@ test('loadStage returns null (and closes the menu) when the page does not read',
   const io = { ...fakeIo(), ocr: () => [{ text: 'WAVE|CLEAR' }] };
   assert.equal(await loadStage(io), null);
   assert.deepEqual(io.taps.at(-1), CLOSE);
+});
+
+test('loadStage onlyWave reads the current wave once, ignoring and not writing the cache (P66)', async () => {
+  const io = fakeIo();
+  const base = io.ocr;
+  io.ocr = (f, rect) => (rect[1] < 400 ? [{ text: '第六話' }, { text: 'Wave1/3' }] : base(f, rect));
+  io.db.put('第六話', { title: '第六話', total: 3, waves: [] });
+  const st = await loadStage({ ...io, onlyWave: true });
+  assert.equal(st.cached, false);
+  assert.deepEqual(st.waves.map(w => w.enemies.length), [2, 0, 0]);
+  assert.deepEqual(io.db.get('第六話').waves, []);
+  assert.deepEqual(io.taps.at(-1), CLOSE);
+});
+
+test('a skill panel that stopped moving ends the scroll even when OCR text keeps changing (P66)', async () => {
+  const io = fakeIo();
+  let n = 0, swipes = 0;
+  io.ocr = (f, rect) => (rect[1] < 400 ? [{ text: '第六話' }, { text: 'Wave1/1' }] : [{ text: '【盾】', center: [300, 900] }, { text: `noise ${n++}` }]);
+  await loadStage({ ...io, lazy: true, swipe: () => { swipes++; } });
+  assert.equal(swipes, 2);   // one per enemy
+  const a = frame(), b = frame([200, 200, 200]);
+  assert.ok(sameView(a, a, [0, 0, 100, 100]) && !sameView(a, b, [0, 0, 100, 100]));
+});
+
+test('lazy loadStage reads only the current wave and reuses it from the cache', async () => {
+  const io = fakeIo(), base = io.ocr;
+  io.ocr = (f, rect) => (rect[1] < 400 ? [{ text: '第六話' }, { text: 'Wave1/3' }] : base(f, rect));
+  const st = await loadStage({ ...io, lazy: true });
+  assert.deepEqual(st.waves.map(w => w.enemies.length), [2, 0, 0]);
+  assert.equal((await loadStage({ ...io, lazy: true })).cached, true);
 });
 
 // ---- battle loop uses stage rules: zero long-presses ----

@@ -25,7 +25,7 @@ test('追擊零化 and 傷害吸收 → avoid that colour in the first wave, hea
 
 test('combo shields: N+ → minCombos (two digits too), 首消N Combo → firstCombos', () => {
   assert.equal(P('7 連擊 (Combo) 或以上才會對敵人造成攻擊傷害').minCombos, 7);
-  assert.equal(P('12 連擊 (Combo) 或以上才會對敵人造成攻擊傷害').minCombos, 12);
+  assert.equal(P('12 連擊 (Combo) 或以上才會對敵人造成攻擊傷害').maxOut, true);   // over the 10 a board holds (P68)
   assert.equal(P('5 連擊 (Combo) 才會對敵人造成攻擊傷害，連擊 (Combo) 只計算首批消除的符石').firstCombos, 5);
 });
 

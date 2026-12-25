@@ -10,7 +10,7 @@ const colorOf = s => COLOR[s];
 // Pure: one panel's text -> constraints. Unknown rule words go to `unknown` so a run never guesses.
 export function parseRules(text) {
   const t = text.replace(/\s+/g, '').replace(/（/g, '(').replace(/）/g, ')').replace(/，/g, ',');
-  const r = { clear: [], avoid: [], minCombos: 0, plus: false, tee: false, plusColor: null, teeColor: null, minOrbs: [], attrs: 0, attrGroups: 0, startEnd: false, shape: false, ignore: false, accum: null, firstCombos: 0, needColors: [], noClear: [], soft: [], softClear: [], unsupported: [], unknown: [], noRevisit: false, roleSlot: false, electric: false, ell: false, ellColor: null, keep: null, preStrike: false, edgeBurn: false };
+  const r = { clear: [], avoid: [], minCombos: 0, plus: false, tee: false, plusColor: null, teeColor: null, minOrbs: [], attrs: 0, attrGroups: 0, startEnd: false, shape: false, ignore: false, accum: null, firstCombos: 0, needColors: [], noClear: [], soft: [], softClear: [], unsupported: [], unknown: [], noRevisit: false, roleSlot: false, electric: false, ell: false, ellColor: null, keep: null, preStrike: false, edgeBurn: false, maxOut: false };
   let m;
   if ((m = t.match(/全消([水火木光暗])盾/)) || (m = t.match(/首批消除場上所有([水火木光暗])符石/))) r.clear.push(colorOf(m[1]));
   // 全消盾-光、暗: several colours, all of them in the first wave (P55).
@@ -19,7 +19,7 @@ export function parseRules(text) {
   if ((m = t.match(/([水火木光暗])連擊零化/))) r.avoid.push(colorOf(m[1]));   // 光連擊零化: clearing that colour in the first wave zeroes the team's attack
   if ((m = t.match(/[\[【](?:2|之)(\d{1,2})連[擊击]盾/))) { r.minCombos = Math.max(r.minCombos, +m[1]); r.firstCombos = Math.max(r.firstCombos, +m[1]); }   // a collapsed 【≥7連擊盾】 title OCRs as [27連击盾 (P63)
   if ((m = t.match(/固定(\d|[一二三四五六七八九十])連擊盾/))) { r.minCombos = Math.max(r.minCombos, +m[1] || CN_NUM[m[1]]); r.firstCombos = Math.max(r.firstCombos, +m[1] || CN_NUM[m[1]]); }
-  if ((m = t.match(/[≥>=](\d+)連擊盾/)) || (m = t.match(/(\d+)連擊\(Combo\)或以上/))) { r.minCombos = Math.max(r.minCombos, +m[1]); r.firstCombos = Math.max(r.firstCombos, +m[1]); }   // measured 2026-12-18: damage only came when the FIRST wave had N combos (P32)
+  if ((m = t.match(/[≥>=](\d+)連擊盾/)) || (m = t.match(/(\d+)連擊\(Combo\)或以上/))) { if (+m[1] > 10) r.maxOut = true; else { r.minCombos = Math.max(r.minCombos, +m[1]); r.firstCombos = Math.max(r.firstCombos, +m[1]); } }   // over 10 cannot fit 30 orbs: skyfall counts, so play for most combos (P68); measured 2026-12-18: damage only came when the FIRST wave had N combos (P32)
   if (/十字限盾|以【?十】?形首批消除/.test(t)) r.plus = true;
   if (/T字限盾|以【?T】?形首批消除/.test(t)) r.tee = true;
   if ((m = t.match(/([水火木光暗])T字限盾/))) r.teeColor = colorOf(m[1]);   // a T is its own shield, not an OCR slip for 十 (P42)
@@ -76,7 +76,7 @@ export function parseRules(text) {
   r.clear = [...new Set(r.clear)]; r.avoid = [...new Set(r.avoid)]; r.noClear = [...new Set(r.noClear)]; r.unsupported = [...new Set(r.unsupported)]; r.soft = [...new Set(r.soft)]; r.softClear = [...new Set(r.softClear)];
   r.minOrbs = [...new Map(r.minOrbs.map(o => [o.color + o.n, o])).values()];
   const known = r.clear.length || r.minOrbs.length || r.avoid.length || r.minCombos || r.plus || r.tee || r.attrs || r.attrGroups || r.startEnd || r.shape || r.ignore || r.accum
-    || r.firstCombos || r.needColors.length || r.noClear.length || r.unsupported.length || r.noRevisit || r.roleSlot || r.electric || r.ell || r.keep || r.preStrike
+    || r.firstCombos || r.maxOut || r.needColors.length || r.noClear.length || r.unsupported.length || r.noRevisit || r.roleSlot || r.electric || r.ell || r.keep || r.preStrike
     // shields that need nothing from the drag: hit-count, percent cap, attribute-only damage, stealth
     || r.soft.length || r.softClear.length
     // effects on the team or the enemy that no drag can change: HP drain, skill lock, conversions, full recovery
@@ -87,14 +87,14 @@ export function parseRules(text) {
 }
 
 export function mergeRules(list) {
-  const out = { clear: [], avoid: [], minCombos: 0, plus: false, tee: false, plusColor: null, teeColor: null, minOrbs: [], attrs: 0, attrGroups: 0, startEnd: false, shape: false, ignore: false, accum: null, firstCombos: 0, needColors: [], noClear: [], soft: [], softClear: [], unsupported: [], unknown: [], noRevisit: false, roleSlot: false, electric: false, ell: false, ellColor: null, keep: null, preStrike: false, edgeBurn: false };
+  const out = { clear: [], avoid: [], minCombos: 0, plus: false, tee: false, plusColor: null, teeColor: null, minOrbs: [], attrs: 0, attrGroups: 0, startEnd: false, shape: false, ignore: false, accum: null, firstCombos: 0, needColors: [], noClear: [], soft: [], softClear: [], unsupported: [], unknown: [], noRevisit: false, roleSlot: false, electric: false, ell: false, ellColor: null, keep: null, preStrike: false, edgeBurn: false, maxOut: false };
   for (const r of list) {
     if (r.accum) out.accum = r.accum;
     out.clear.push(...r.clear); out.avoid.push(...r.avoid); out.unknown.push(...r.unknown);
     out.minCombos = Math.max(out.minCombos, r.minCombos); out.attrs = Math.max(out.attrs, r.attrs); out.attrGroups = Math.max(out.attrGroups, r.attrGroups ?? 0);
     out.firstCombos = Math.max(out.firstCombos, r.firstCombos ?? 0);
     out.needColors.push(...(r.needColors ?? [])); out.soft.push(...(r.soft ?? [])); out.softClear.push(...(r.softClear ?? [])); out.noClear.push(...(r.noClear ?? [])); out.unsupported.push(...(r.unsupported ?? []));
-    out.plus ||= r.plus; out.tee ||= r.tee; out.teeColor ||= r.teeColor; out.plusColor ||= r.plusColor; out.minOrbs.push(...r.minOrbs); out.startEnd ||= r.startEnd; out.shape ||= r.shape; out.ignore ||= r.ignore; out.noRevisit ||= r.noRevisit; out.roleSlot ||= r.roleSlot; out.electric ||= r.electric; out.ell ||= r.ell; out.keep ||= r.keep; out.preStrike ||= r.preStrike; out.edgeBurn ||= r.edgeBurn; out.ellColor ||= r.ellColor;
+    out.plus ||= r.plus; out.tee ||= r.tee; out.teeColor ||= r.teeColor; out.plusColor ||= r.plusColor; out.minOrbs.push(...r.minOrbs); out.startEnd ||= r.startEnd; out.shape ||= r.shape; out.ignore ||= r.ignore; out.noRevisit ||= r.noRevisit; out.roleSlot ||= r.roleSlot; out.electric ||= r.electric; out.ell ||= r.ell; out.keep ||= r.keep; out.preStrike ||= r.preStrike; out.edgeBurn ||= r.edgeBurn; out.maxOut ||= r.maxOut; out.ellColor ||= r.ellColor;
   }
   out.clear = [...new Set(out.clear)]; out.avoid = [...new Set(out.avoid)]; out.needColors = [...new Set(out.needColors)]; out.noClear = [...new Set(out.noClear)]; out.unsupported = [...new Set(out.unsupported)]; out.soft = [...new Set(out.soft)]; out.softClear = [...new Set(out.softClear)];
   return out;
