@@ -1,22 +1,11 @@
 // Touch injection through the official scrcpy server (no root). See PITFALLS.md P1 for why not sendevent.
 // The server runs on the phone as the shell user and injects MotionEvents through InputManager,
 // so a single finger can follow any path: DOWN, many MOVEs, UP.
-import { execFileSync, spawn } from 'node:child_process';
 import { createAdb } from '../../shared/adb.mjs';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import net from 'node:net';
+import { writeFileSync } from 'node:fs';
+import { ACTION, interpolate, openControl } from '../../shared/scrcpy.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-export const SERVER = {
-  version: '5.1',
-  url: 'https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-server-v5.1',
-  sha256: '7adb82c9634e015df3b34d7eef44a2a0fde4cd2a5d302a886e438e47f15c1739',
-  local: join(here, 'vendor', 'scrcpy-server-v5.1'),
-  remote: '/data/local/tmp/scrcpy-server-gsl.jar',
-};
+export { SERVER, ensureServerFile, ACTION, touchMessage, interpolate } from '../../shared/scrcpy.mjs';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Serial pinning, Wi-Fi fallback and the per-call deadline (P18) live in shared/adb.mjs.
@@ -57,76 +46,12 @@ export function screenSize() {
   return m ? [+m[1], +m[2]] : [1080, 2340];
 }
 
-export function ensureServerFile() {
-  if (!existsSync(SERVER.local)) {
-    // P2: curl, not fetch: Node does not trust the system keychain, so a TLS-inspecting proxy breaks fetch
-    mkdirSync(dirname(SERVER.local), { recursive: true });
-    execFileSync('curl', ['-fsSL', '-o', SERVER.local, SERVER.url]);
-  }
-  const sum = createHash('sha256').update(readFileSync(SERVER.local)).digest('hex');
-  if (sum !== SERVER.sha256) throw new Error(`scrcpy server checksum mismatch (${sum}); delete ${SERVER.local} and retry`);
-}
-
-// Control message INJECT_TOUCH_EVENT (scrcpy 5.1, 32 bytes, big endian).
-export const ACTION = { DOWN: 0, UP: 1, MOVE: 2 };
-export function touchMessage(action, x, y, [w, h]) {
-  const buf = Buffer.alloc(32);
-  buf[0] = 2;                                   // SC_CONTROL_MSG_TYPE_INJECT_TOUCH_EVENT
-  buf[1] = action;
-  buf.writeBigInt64BE(1n, 2);                   // pointer id
-  buf.writeInt32BE(Math.round(x), 10);
-  buf.writeInt32BE(Math.round(y), 14);
-  buf.writeUInt16BE(w, 18);
-  buf.writeUInt16BE(h, 20);
-  buf.writeUInt16BE(action === ACTION.UP ? 0 : 0xffff, 22);   // pressure
-  return buf;                                   // action button and buttons stay 0
-}
-
-// Points between a and b, one every `px` pixels, excluding a.
-export function interpolate(points, px = 20) {
-  const out = [points[0]];
-  for (let k = 1; k < points.length; k++) {
-    const [x0, y0] = points[k - 1], [x1, y1] = points[k];
-    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / px));
-    for (let i = 1; i <= n; i++) out.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]);
-  }
-  return out;
-}
-
 export async function openTouch() {
-  ensureServerFile();
-  adb('push', SERVER.local, SERVER.remote);
-  const scid = (Math.random() * 0x7fffffff | 0).toString(16).padStart(8, '0');
-  const port = adb('forward', 'tcp:0', `localabstract:scrcpy_${scid}`).trim();
-  const proc = spawn('adb', ['-s', serial(), 'shell',
-    `CLASSPATH=${SERVER.remote} app_process / com.genymobile.scrcpy.Server ${SERVER.version}`,
-    `scid=${scid}`, 'tunnel_forward=true', 'video=false', 'audio=false', 'control=true',
-    'send_device_meta=false', 'clipboard_autosync=false', 'cleanup=false', 'log_level=warn'], { stdio: ['ignore', 'pipe', 'pipe'] });
-  let serverLog = '';
-  proc.stdout.on('data', d => { serverLog += d; });
-  proc.stderr.on('data', d => { serverLog += d; });
-
-  // Before the server listens, adb accepts and then drops the connection: wait for the dummy byte.
-  let sock = null;
-  for (let i = 0; i < 40 && !sock; i++) {
-    await sleep(100);
-    sock = await new Promise(resolve => {
-      const s = net.connect(+port, '127.0.0.1');
-      const fail = () => { clearTimeout(timer); s.destroy(); resolve(null); };
-      const timer = setTimeout(fail, 400);
-      s.once('error', fail);
-      s.once('close', fail);
-      s.once('data', () => { clearTimeout(timer); s.removeAllListeners('close'); s.removeAllListeners('error'); resolve(s); });
-    });
-  }
-  if (!sock) { proc.kill(); throw new Error(`scrcpy server did not start. Log:\n${serverLog || '(empty)'}`); }
-  sock.setNoDelay(true);
-  const size = screenSize();
-  const send = buf => new Promise((res, rej) => sock.write(buf, e => (e ? rej(e) : res())));
+  const control = await openControl({ adb, serial, size: screenSize() });
   return {
-    size,
-    log: () => serverLog,
-    async touch(action, x, y) { await send(touchMessage(action, x, y, size)); },
+    size: control.size,
+    log: control.log,
+    touch: control.touch,
     // One finger along the points. stepMs is the pause between MOVE samples.
     async drag(points, { stepMs = 12, px = 20, holdMs = 80 } = {}) {
       let pts = interpolate(points, px);
@@ -145,12 +70,7 @@ export async function openTouch() {
       await this.touch(ACTION.UP, ...pts.at(-1));
       return { samples: pts.length, ms: Date.now() - t0 };
     },
-    async close() {
-      await sleep(50);
-      sock.destroy();
-      proc.kill();
-      try { adb('forward', '--remove', `tcp:${port}`); } catch {}
-    },
+    close: control.close,
   };
 }
 

@@ -18,7 +18,7 @@ test('help works without a game or device', () => {
 test('list reports the implemented experiment', () => {
   const result = run('list');
   assert.equal(result.status, 0);
-  assert.equal(result.stdout.trim(), 'lepak-city\ntower-of-saviors\ninitial-g\n2048\nplants-vs-zombies');
+  assert.equal(result.stdout.trim(), 'lepak-city\ntower-of-saviors\ninitial-g\n2048\nplants-vs-zombies\nteamfight-tactics');
 });
 
 test('unregistered paths cannot be executed as games', () => {

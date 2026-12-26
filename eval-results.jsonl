@@ -56,3 +56,9 @@
 {"at":"2026-12-18T10:14:20.727Z","game":"plants-vs-zombies","task":"web-level-50","policy":"agent.js","n":1,"metrics":{"score":0,"gameTime":12121,"realSec":23,"scoreStd":0}}
 {"at":"2026-12-22T07:43:20.541Z","game":"initial-g","task":"sim-lap","policy":"line-follower","n":1,"metrics":{"score":1,"seconds":468.2583333330718,"wallHits":1500}}
 {"at":"2026-12-22T09:15:45.911Z","game":"initial-g","task":"sim-lap","policy":"beam","n":1,"metrics":{"score":1,"seconds":443.325,"wall":4314}}
+{"at":"2026-12-26T04:15:56.226Z","game":"teamfight-tactics","task":"pvp-normal","policy":"planner","n":1,"metrics":{"score":7,"top4":0,"medianMs":26299,"scoreStd":0}}
+{"at":"2026-12-26T04:48:06.797Z","game":"teamfight-tactics","task":"pvp-normal","policy":"planner","n":1,"metrics":{"score":5,"top4":0,"medianMs":22522,"scoreStd":0}}
+{"at":"2026-12-26T05:19:47.077Z","game":"teamfight-tactics","task":"pvp-normal","policy":"planner","n":1,"metrics":{"score":5,"top4":0,"medianMs":28754,"scoreStd":0}}
+{"at":"2026-12-26T06:23:32.450Z","game":"teamfight-tactics","task":"pvp-normal","policy":"planner","n":1,"metrics":{"score":7,"top4":0,"medianMs":21710,"scoreStd":0}}
+{"at":"2026-12-26T06:56:43.426Z","game":"teamfight-tactics","task":"pvp-normal","policy":"planner","n":1,"metrics":{"score":5,"top4":0,"medianMs":21674,"scoreStd":0}}
+{"at":"2026-12-26T07:23:48.195Z","game":"teamfight-tactics","task":"pvp-normal","policy":"planner","n":1,"metrics":{"score":5,"top4":0,"medianMs":27820,"scoreStd":0}}

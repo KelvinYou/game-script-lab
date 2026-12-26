@@ -1,0 +1,93 @@
+# name|traits — wiki "List of champions in Prismatic Tour", read 2026-12-26 (part summarised; the in-game panel is the check)
+Ahri|K/DA,Choreographer
+Akali|K/DA
+Alistar|Country
+Alune|Heartsteel,Manager,Prodigy
+Amumu|Emo
+Annie|Ionic Spark,Arcanist,Juggernaut
+Aphelios|Heartsteel
+Ashe|Beach Pop,Swiftstriker
+Aurora|Ionic Spark,Renegade
+Bard|Jazz,Swiftstriker
+Braum|Illbeats,Juggernaut
+Briar|Ionic Spark,Slayer
+Camille|Rock,Slayer
+Dr. Mundo|Record Mogul,Manager
+Draven|Illbeats,Trickshot
+Ekko|True Damage,Juggernaut,Prodigy
+Elise|Ionic Spark,Frontman
+Evelynn|K/DA,Renegade
+Ezreal|Heartsteel,Encore
+Galio|Jazz,Frontman
+Garen|Synthwave,Choreographer
+Gnar|Pentakill,Trickshot
+Gragas|K/DA,Juggernaut
+Graves|Beach Pop,Renegade
+Gwen|Ionic Spark,Melodic Heart
+Illaoi|Illbeats,Frontman
+Janna|Gu Feng,Prodigy,Windblessed
+Jax|EDM,Bodyguard,Swiftstriker
+Jhin|Classical,Encore
+Jinx|Ionic Spark,Hitmaker
+K'Sante|Heartsteel,Bodyguard
+Kai'Sa|K/DA,Trickshot
+Karthus|Pentakill,Arcanist
+Katarina|Classical,Slayer
+Kayle|Pentakill,Swiftstriker
+Kayn|Heartsteel,Slayer
+Kennen|True Damage,Bodyguard
+Kobuko|Hyperpop,Frontman
+Lee Sin|Gu Feng
+Leona|K/DA,Bodyguard,Manager
+Lillia|K/DA,Bodyguard
+Locke|Rock,Swiftstriker
+Lucian|Jazz,Hitmaker,Encore
+Lulu|Hyperpop,Choreographer
+Lux|Ionic Spark,Prodigy
+Malzahar|Composer,Prodigy
+Mel|R&B,Arcanist
+Miss Fortune|8-Bit,Hitmaker
+Mordekaiser|Pentakill
+Nasus|Classical,Bodyguard
+Neeko|K/DA,Encore,Prodigy
+Nidalee|Mariachi,Choreographer
+Nunu & Willump|Disco,Frontman
+Olaf|Pentakill,Rock,Juggernaut
+Pyke|Rock,Renegade
+Qiyana|True Damage,Renegade
+Rakan|Boy Band,Choreographer
+Rell|R&B,Beat Master
+Renata Glasc|Classical,Choreographer
+Renekton|Beach Pop,Frontman
+Samira|Classical,Renegade,Trickshot
+Senna|True Damage,Hitmaker
+Seraphine|Indie
+Sett|Heartsteel,Frontman
+Shyvana|Ionic Spark,Frontman
+Smeech|Jazz,Slayer
+Sona|Producer,Collab
+Swain|Rock,Arcanist,Frontman
+Syndra|Beach Pop,Choreographer
+Taliyah|Beach Pop,Encore
+Taric|Beach Pop,Juggernaut
+Teemo|Hyperpop,Hype Man
+Thresh|Classical,Frontman
+Tibbers|Ionic Spark,Bodyguard
+Tristana|Hyperpop,Hitmaker
+Twisted Fate|Tango,Trickshot
+Varus|Rock,Encore
+Vayne|Rock,Trickshot
+Vi|EDM,Juggernaut
+Viego|Pentakill,Choreographer,Slayer
+Vladimir|Classical,Arcanist
+Wukong|Gu Feng
+Xayah|Gu Feng,Hitmaker
+Yasuo|True Damage,Slayer
+Yone|Heartsteel,Slayer
+Yorick|Pentakill,Juggernaut
+Yunara|Ionic Spark,Swiftstriker
+Yuumi|Illbeats,Encore
+Zac|Beach Pop,Juggernaut
+Zeri|Goth,Swiftstriker
+Ziggs|Hyperpop,Arcanist,Swiftstriker
+Zoe|Beach Pop,Arcanist

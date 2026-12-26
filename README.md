@@ -13,6 +13,7 @@ setup, observations and failure records.
 | <img src="docs/images/g2048.png" width="200"> | [2048](games/2048/README.md) | DOM | keyboard events | No | Expectimax reaches 2048 on 10/10 seeds, 0 incidents |
 | <img src="docs/images/lepak.png" width="200"> | [Lepak City](games/lepak-city/README.md) | browser page + scene (CDP) | CDP / ADB | Yes | Playable; [pitfall history](games/lepak-city/PITFALLS.md) |
 | <img src="docs/images/tos.png" width="110"> | [Tower of Saviors](games/tower-of-saviors/README.md) | pixels only (`adb screencap`) | scrcpy drag | Yes | Orb solver works; board recognition pending |
+| | [Teamfight Tactics](games/teamfight-tactics/README.md) | pixels (`adb screencap`) | planned: scrcpy / adb taps | Yes | Skeleton only: observation probe; game still patching |
 | | [Plants vs Zombies](games/plants-vs-zombies/README.md) | simulator state | high-level actions | No | MaskablePPO on a simplified simulator: 17% wins on normal (3M steps); real-game bridge not built |
 
 2048 and Tower of Saviors images are real captures from the experiments. The Lepak City image and the banner are AI-generated illustrations, not screenshots.
@@ -101,6 +102,7 @@ run.mjs                     Game selection and argument forwarding
 shared/                     adb wrapper, CDP client, per-phone lock, pitfall audit (used by all games)
 games/lepak-city/            First experiment and its existing scripts
 games/tower-of-saviors/      Orb solver and drag input (board recognition pending)
+games/teamfight-tactics/     Mobile TFT: phase-0 probe only
 games/2048/                  Headless web 2048: DOM perception, verified moves, strategy eval
 test/                        Device-free checks (`npm test`), including every game's PITFALLS.md
 ```

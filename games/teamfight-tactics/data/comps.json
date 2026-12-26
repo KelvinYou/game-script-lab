@@ -1,0 +1,55 @@
+{
+  "source": "TFTAcademy comp pages and tactics.tools team compositions (patch 19.2b), read 2026-12-26. Items are read from icon order.",
+  "comps": [
+    {
+      "id": "draven-kaisa",
+      "emblems": ["Illbeats"],
+      "rollLevel": 7,
+      "core": ["Draven", "Kai'Sa", "Braum"],
+      "flex": ["Olaf", "Illaoi", "Swain", "Vayne", "Twisted Fate", "Gnar", "Yuumi", "Ekko", "Gragas", "Zac", "Yorick"],
+      "carries": ["Kai'Sa", "Draven"],
+      "tanks": ["Braum", "Illaoi", "Swain", "Olaf"],
+      "melee": [],
+      "items": {
+        "Kai'Sa": ["Guinsoo's Rageblade", "Kraken's Fury", "Last Whisper"],
+        "Draven": ["Infinity Edge", "Spear of Shojin", "Deathblade"],
+        "tank": ["Gargoyle Stoneplate", "Crownguard", "Protector's Vow", "Warmog's Armor", "Bramble Vest", "Dragon's Claw", "Spirit Visage", "Sunfire Cape", "Sterak's Gage", "Steadfast Heart"],
+        "spare": ["Giant Slayer", "Red Buff", "Bloodthirster", "Titan's Resolve", "Hand Of Justice", "Jeweled Gauntlet", "Nashor's Tooth"]
+      }
+    },
+    {
+      "id": "qiyana",
+      "rollLevel": 6,
+      "main": ["Qiyana"],
+      "unlock": { "unit": "Evelynn", "traits": ["K/DA", "Renegade"], "count": 3 },
+      "emblems": ["Renegade", "K/DA"],
+      "core": ["Qiyana", "Evelynn", "Ekko", "Gragas"],
+      "flex": ["Lillia", "Kennen", "Leona", "Aurora", "Graves", "Pyke", "Akali", "K'Sante", "Illaoi"],
+      "carries": ["Qiyana", "Evelynn"],
+      "tanks": ["Gragas", "Leona", "K'Sante", "Illaoi"],
+      "melee": ["Qiyana", "Evelynn", "Pyke", "Akali"],
+      "items": {
+        "Qiyana": ["Hand Of Justice", "Edge of Night", "Deathblade"],
+        "Evelynn": ["Rabadon's Deathcap", "Jeweled Gauntlet", "Hand Of Justice"],
+        "tank": ["Gargoyle Stoneplate", "Crownguard", "Protector's Vow", "Warmog's Armor", "Bramble Vest", "Dragon's Claw", "Spirit Visage", "Sunfire Cape", "Sterak's Gage", "Steadfast Heart"],
+        "spare": ["Infinity Edge", "Bloodthirster", "Titan's Resolve", "Giant Slayer", "Last Whisper", "Spear of Shojin"]
+      }
+    },
+    {
+      "id": "jax",
+      "weight": 0.75,
+      "emblems": ["Bodyguard"],
+      "rollLevel": 6,
+      "core": ["Jax", "Nasus", "Kennen"],
+      "flex": ["Lillia", "K'Sante", "Leona", "Vi", "Seraphine", "Zeri", "Tibbers"],
+      "carries": ["Jax"],
+      "tanks": ["Nasus", "K'Sante", "Leona", "Vi"],
+      "melee": ["Jax"],
+      "items": {
+        "Jax": ["Spear of Shojin", "Titan's Resolve", "Bloodthirster"],
+        "tank": ["Gargoyle Stoneplate", "Crownguard", "Protector's Vow", "Warmog's Armor", "Bramble Vest", "Dragon's Claw", "Spirit Visage", "Sunfire Cape", "Steadfast Heart", "Sterak's Gage"],
+        "spare": ["Hextech Gunblade", "Hand Of Justice", "Guinsoo's Rageblade", "Edge of Night", "Jeweled Gauntlet", "Nashor's Tooth"]
+      }
+    }
+  ]
+}

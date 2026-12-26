@@ -45,6 +45,20 @@ cost 6 M. In order of effect:
 3. **Text before images.** Each image stays in context for the rest of the session. After `auto` stops, run `node run.mjs tower-of-saviors stops [n]`: it prints each stop's OCR keywords and writes ONE contact sheet (`shared/sheet.mjs`); write the screen rule from the text and open the sheet only if the text is not enough.
 4. After the game task: `npm run cost -- <game> --policy <what changed>`. It warns when the game task breaks a budget (requests, images, mixed sessions).
 
+## Loop contract (every game that plays unattended)
+
+The rules above were written down and still ignored on 2026-12-26 (Teamfight Tactics: polling with `sleep` + `tail`, a
+full screenshot per check, about 40 minutes of requests per match). So a loop ships with these, not with prose:
+
+1. **Runs without the agent:** `sh shared/supervise.sh <game> start <args>`, then end the turn. The Mac notification is
+   the signal. Tower of Saviors keeps its own `supervise.sh` (it adds retry and stay-awake).
+2. **One text report:** `node run.mjs <game> report` (`shared/matchlog.mjs`): result, pass times, what went wrong, in
+   about ten lines. No screenshot unless the report points at a stage, and then one, shrunk.
+3. **A log that can be replayed:** every row has a `match` id; the end row has the result; each finished match adds an
+   `eval-results.jsonl` row (`recordRuns`).
+4. **Old screenshots go:** `pruneRuns` (`shared/prune.mjs`) keeps the newest five run folders; `pruneShots` the newest ten loose shots.
+5. **Fix between matches,** from the report, in a new lean session. Never watch a match to "see how it goes".
+
 ## After a run
 
 - Unexpected result: add an entry to that game's `PITFALLS.md` with an `Enforced by:` tag (`npm test` fails without it).

@@ -17,3 +17,4 @@ games/plants-vs-zombies/sim/logs/
 games/plants-vs-zombies/sim/.pytest_cache/
 games/plants-vs-zombies/page/replays.json
 games/plants-vs-zombies/runlog.jsonl
+shared/vendor/

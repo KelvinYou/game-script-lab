@@ -8,6 +8,7 @@ const games = new Map([
   ['initial-g', new URL('./games/initial-g/run.mjs', import.meta.url)],
   ['2048', new URL('./games/2048/run.mjs', import.meta.url)],
   ['plants-vs-zombies', new URL('./games/plants-vs-zombies/run.mjs', import.meta.url)],
+  ['teamfight-tactics', new URL('./games/teamfight-tactics/run.mjs', import.meta.url)],
 ]);
 const [game, ...args] = process.argv.slice(2);
 
