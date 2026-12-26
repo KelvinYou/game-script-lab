@@ -17,23 +17,27 @@ const TANK_TRAITS = ['Juggernaut', 'Frontman', 'Bodyguard'];
 export const isTank = name => !COMP.carries.includes(name) && (COMP.tanks.includes(name) || (TRAITS.get(name) ?? []).some(t => TANK_TRAITS.includes(t)));
 
 const STAR = { 1: 1, 2: 1.9, 3: 3.4 };
-export function unitValue({ name, stars = 1, items = 0 }) {
+// How much belonging to the comp counts when choosing who fights. Early the stronger unit wins the round: a one-star Olaf
+// (flex) was fielded ahead of two-star units. `BONUS.share` is by stage; from stage 4 the comp's traits are worth waiting for.
+export const BONUS = { share: { 1: 0.25, 2: 0.25, 3: 0.5 } };
+export function unitValue({ name, stars = 1, items = 0 }, share = 1) {
   if (!name) return 2 * STAR[stars] + items * 2;   // unread unit: assume a cheap one
   const comp = COMP.core.includes(name) ? 4 : COMP.flex.includes(name) ? 2 : 0;
-  return ((COST.get(name) ?? 1) + 1) * STAR[stars] + comp + items * 2;
+  return ((COST.get(name) ?? 1) + 1) * STAR[stars] + comp * share + items * 2;
 }
 // Greedy team: strongest first, each further unit also scored by traits shared with those already picked. A second copy
 // of a champion adds no trait and is kept out unless nothing else is left.
-export function chooseBoard(units, level) {
+export function chooseBoard(units, level, stage = '4-1') {
+  const share = BONUS.share[stage[0]] ?? 1;
   const picked = [], rest = [...units];
   while (picked.length < level && rest.length) {
     // Units that count for the second carry's unlock get a bonus until there are enough of them (or she is owned).
     const lock = COMP.unlock, counts = u => lock && (TRAITS.get(u.name) ?? []).some(t => lock.traits.includes(t));
     const short = lock && !units.some(u => u.name === lock.unit) && picked.filter(counts).length < lock.count;
     const score = u => {
-      if (picked.some(p => p.name && p.name === u.name)) return -100 + unitValue(u);
+      if (picked.some(p => p.name && p.name === u.name)) return -100 + unitValue(u, share);
       const have = picked.flatMap(p => TRAITS.get(p.name) ?? []);
-      return unitValue(u) + (short && counts(u) ? 4 : 0) + 1.5 * (TRAITS.get(u.name) ?? []).filter(t => have.includes(t)).length;
+      return unitValue(u, share) + (short && counts(u) ? 4 : 0) + 1.5 * (TRAITS.get(u.name) ?? []).filter(t => have.includes(t)).length;
     };
     const best = rest.reduce((a, b) => (score(b) > score(a) ? b : a));
     picked.push(best); rest.splice(rest.indexOf(best), 1);

@@ -32,11 +32,11 @@ clear lead from 3-2, and from stage 4 leaves only a comp whose carry never came.
 | Comp | Carry | Rolls at | Source (patch 19.2b, read 2026-12-26) |
 |---|---|---|---|
 | Draven + Kai'Sa | both, 3-cost | 7 | TFTAcademy S; tactics.tools top 4 55.4%, place 4.15 |
-| Renegade Qiyana | Qiyana, 2-cost | 6 | TFTAcademy S; no placement numbers found |
+| Renegade Qiyana | Qiyana, 2-cost; then Evelynn, 3-cost | 6 | TFTAcademy S; no placement numbers found |
 | Bodyguard Jax | Jax, 2-cost | 6 | TFTAcademy A; tactics.tools (with Seraphine) top 4 52.0%, place 4.37 |
 
-The rates are human play. Known gaps: Seraphine (four rerolls before the 2-4 carousel) and Evelynn need an unlock, which the bot does not
-aim for, so Jax and Qiyana are weaker than in the guides. The roll floors are our own numbers, untested.
+The rates are human play. Evelynn unlocks with 3 different K/DA or Renegade champions, which the
+bot now fields (P51). Known gap: Seraphine needs four rerolls before the 2-4 carousel, which the bot does not aim for, so Jax counts for less. The roll floors are our own numbers, untested.
 
 ## Economy (wiki pages are general, not tagged to Set 19)
 
@@ -50,8 +50,8 @@ aim for, so Jax and Qiyana are weaker than in the guides. The roll floors are ou
 
 XP rows are read as per-level (patch 19.1 changed 7→8 from 56 to 60, which matches that reading).
 
-Shop odds 3-cost by level (generic wiki table, **not confirmed for Set 19**): L5 20%, L6 25%, L7 40%, L8 32%.
-Pool size for a 3-cost: 18 (same caveat). The game shows the odds in the shop: read them in phase 0 and correct this.
+Shop odds 3-cost by level (Set 19, two sources agree): L5 20%, L6 25%, L7 43%, L8 32%. Pool size for a 3-cost: 18.
+Full table: `data/odds.json`.
 
 ## Bot rules (first version; our own simplification, untested)
 

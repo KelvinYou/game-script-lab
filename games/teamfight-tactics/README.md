@@ -22,7 +22,7 @@ Its FAQ claims no anti-cheat and no ban reports (unverified). `jfd02/TFT-OCR-BOT
 | 1 | Unattended loop: queue, accept, play, leave the result screen | done for one game per run |
 | 2 | Economy: OCR gold, level, shop; one comp, XP and roll timing | done; late-game fixes of 2026-12-26 not yet run live |
 | 3 | Board: bench, items, augments; positioning | carries to the back row only; no opponent-aware positioning |
-| 4 | Eval: placement per game against the random-buy baseline | not started; PvP Normal with one fixed comp: 5, 1, 5, then 7, 5, 5, 4, 7, 5, 5 while fixing; three-comp choice and the P41-P44 and P46-P50 fixes not yet run live |
+| 4 | Eval: placement per game against the random-buy baseline | not started; PvP Normal with one fixed comp: 5, 1, 5, then 7, 5, 5, 4, 7, 5, 5 while fixing; three-comp choice and the P41-P44 and P46-P53 fixes not yet run live |
 
 Comp, economy rules and what is still unverified: [STRATEGY.md](STRATEGY.md). Read it before coding phase 2.
 
@@ -31,6 +31,7 @@ Comp, economy rules and what is still unverified: [STRATEGY.md](STRATEGY.md). Re
 | Command | What it does | Device |
 |---|---|---|
 | `node run.mjs teamfight-tactics probe` | Installed? version, foreground, screen size, is the frame black? | read-only |
+| `node run.mjs teamfight-tactics sim [n] [firstSeed]` | Compares shop and economy rules in simulated matches; no combat | none |
 | `node run.mjs teamfight-tactics shot [name]` | Screenshot into `screenshots/` | read-only |
 | `node run.mjs teamfight-tactics play [maxSteps] [games] [pvp]` | Plays a match; from a result screen it queues a new one | taps |
 

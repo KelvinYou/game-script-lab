@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const COMMANDS = ['report', 'probe', 'shot', 'tap', 'drag', 'look', 'play'];
+const COMMANDS = ['report', 'sim', 'probe', 'shot', 'tap', 'drag', 'look', 'play'];
 const [cmd, ...args] = process.argv.slice(2);
 
 if (!cmd || ['--help', '-h', 'help'].includes(cmd)) {
@@ -13,6 +13,7 @@ if (!cmd || ['--help', '-h', 'help'].includes(cmd)) {
 Usage: node run.mjs teamfight-tactics <command> [args]
 Commands:
   report       Last match as a few lines of text (read this instead of the log or screenshots)
+  sim [n=1000] [firstSeed=1]  Compare rule changes in n simulated matches each (shop and economy only, no combat, no phone)
   probe        Read-only: is the game installed, in front, patched, and does screencap show it (not a black FLAG_SECURE frame)?
   shot [name]  Save a screenshot under screenshots/ (default name: timestamp)
   tap x y [ms=80]           Tap (a zero-length swipe held ms, as Alune does: a plain input tap is too fast for the game)
@@ -30,6 +31,20 @@ if (!COMMANDS.includes(cmd)) {
 if (cmd === 'report') {
   const { readLog, lastMatch, summarize, formatSummary } = await import('../../shared/matchlog.mjs');
   console.log(formatSummary(summarize(lastMatch(readLog(join(here, 'runlog.jsonl'))))));
+  process.exit(0);
+}
+
+if (cmd === 'sim') {
+  // One process per experiment, four at a time: a phone loop may be running beside it.
+  const [n, from, only] = [Number(args[0]) || 1000, Number(args[1]) || 1, args[2]];
+  const { EXPERIMENTS, report } = await import('./sim.mjs'), names = Object.keys(EXPERIMENTS());
+  if (only) { console.log(report(names[only], n, from)); process.exit(0); }
+  const { execFile } = await import('node:child_process'), { promisify } = await import('node:util'), out = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (next < names.length) { const i = next++; out[i] = (await promisify(execFile)(process.execPath, [fileURLToPath(import.meta.url), 'sim', n, from, i].map(String))).stdout; }
+  }));
+  console.log(out.join('\n'));
   process.exit(0);
 }
 

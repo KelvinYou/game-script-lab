@@ -237,6 +237,13 @@ export const allOrbs = frame => {
   for (const o of [...findOrbs(frame), ...findGreyOrbs(frame)]) if (!orbs.some(([x, y]) => Math.abs(x - o[0]) < 70 && Math.abs(y - o[1]) < 70)) orbs.push(o);
   return orbs;
 };
+// Which orb to walk to first: never tried before tried, and a spot on one of our units last (a blue champion passes for a blue
+// orb, and two taps on it used up the whole 5 s turn while real orbs waited).
+export function orderOrbs(orbs, bars, tried = () => 0) {
+  const onUnit = ([x, y]) => bars.some(([bx, by]) => Math.abs(bx - x) < 70 && y > by && y < by + 150);
+  const rank = o => tried(o) * 2 + (onUnit(o) ? 1 : 0);
+  return [...orbs].sort((a, b) => rank(a) - rank(b));
+}
 export function crop({ w, px }, [x, y, cw, ch]) {
   const out = [];
   for (let j = y; j < y + ch; j += 3) for (let i = x; i < x + cw; i += 3) { const p = (j * w + i) * 4; out.push(px[p], px[p + 1], px[p + 2]); }
@@ -248,7 +255,7 @@ const ocrBlock = (frame, rect) =>
   execFileSync('tesseract', ['stdin', 'stdout', '--psm', '6'], { input: toPgm(frame, rect), stdio: ['pipe', 'pipe', 'ignore'] }).toString().trim();
 
 // "2-5" → the stage label in the top bar; null when there is none.
-export const parseStage = t => { const m = String(t).match(/(?<!\d)([1-7])\s*[-–—]\s*([1-7])(?!\d)/); return m ? `${m[1]}-${m[2]}` : null; };
+export const parseStage = t => { const m = String(t).match(/(?<!\d)([1-7])\s*[-–—]\s*([1-7])(?!\d)/); return m && !(m[1] === '1' && m[2] > '4') ? `${m[1]}-${m[2]}` : null; };
 // PvP level plan (BunnyMuffins, patch 19): 4 at 2-1, 5 at 2-5, 6 at 3-2, 7 at 4-1, 8 at 5-1.
 export const parseGold = t => { const n = parseInt(t, 10); return Number.isFinite(n) ? (n >= 100 ? n % 100 : n) : null; };
 // PvP gold to keep before rolling: full interest early, less once health matters more than income.
@@ -283,6 +290,15 @@ export function trustLevel([a, b], stage) {
   const cap = { 1: 3, 2: 6, 3: 8, 4: 9 }[String(stage)[0]] ?? 10;
   return a === b && a >= 1 && a <= cap ? a : null;
 }
+// Four brightness cuts, some of them blank on some arenas: two equal readings are enough when no other number has as many.
+export function agreedLevel(reads, stage) {
+  const n = {};
+  for (const v of reads) if (Number.isFinite(v)) n[v] = (n[v] ?? 0) + 1;
+  const [[v, a] = [], [, b] = [, 0]] = Object.entries(n).sort((x, y) => y[1] - x[1]);
+  return a >= 2 && a > b ? trustLevel([Number(v), Number(v)], stage) : null;
+}
+// Field again after shopping when a card came or the level rose since the last time units were fielded.
+export const mustField = (bought, level, fieldedAt) => bought > 0 || level > fieldedAt;
 export function targetLevel(stage, { rollLevel = 7, stars = 0 } = {}) {
   const [a, b] = String(stage).split('-').map(Number), at = a * 10 + b;
   // Two-cost cards are most common at level 6: stay there until the carry has three stars or stage 5 forces the board wider.
@@ -298,6 +314,11 @@ export function plausibleStage(last, read) {
   const at = s => { const [a, b] = s.split('-').map(Number); return a === 1 ? b : 4 + (a - 2) * 7 + b; };
   return !last || (at(read) >= at(last) && at(read) - at(last) <= 3);
 }
+// The normal next label: the same round or the one after it. Anything else (a skipped round) needs a second look: at 1-4 the
+// stream gave 1-5, 2-3 and 2-4 in a row, and the loop then waited for a round that was minutes away.
+export const nextStage = (last, read) => !last || read === last || roundIndex(read) === roundIndex(last) + 1;
+// The remembered stage is wrong when the screen keeps showing a slightly earlier one. Far back is the 5-for-2 misread instead.
+export const wentTooFar = (last, read) => !!last && roundIndex(read) < roundIndex(last) && roundIndex(last) - roundIndex(read) <= 6;
 // A stage that still reads backwards after the re-read: the leading 5 is misread as 2, the round number is right.
 export function repairStage(last, read) {
   if (plausibleStage(last, read)) return read;
@@ -401,19 +422,29 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
     for (const cut of [150, 95]) { const t = norm(ocr(f, RECT.action, [], cut)); if (cut === 150 && t.includes('fight')) return 'fight'; if (t.includes('rol')) return 'shop'; }
     return null;
   };
-  const readLevel = (f, stage) => trustLevel([100, 120].map(cut => parseInt(execFileSync('tesseract', ['stdin', 'stdout', '--psm', '10', ...digits], { input: toPgm(f, RECT.level, cut), stdio: ['pipe', 'pipe', 'ignore'] }).toString(), 10)), stage);
+  const readLevel = (f, stage) => agreedLevel([100, 120, 140, 170].map(cut => parseInt(execFileSync('tesseract', ['stdin', 'stdout', '--psm', '10', ...digits], { input: toPgm(f, RECT.level, cut), stdio: ['pipe', 'pipe', 'ignore'] }).toString(), 10)), stage);
   const readStage = (f, cut = 170) => parseStage(execFileSync('tesseract', ['stdin', 'stdout', '--psm', '11'], { input: toPgm(f, RECT.stage, cut), stdio: ['pipe', 'pipe', 'ignore'] }).toString());
 
   // The furthest stage seen in this match. lastStage is cleared to repeat a pass, so it cannot guard the reads.
-  let seenStage = null;
+  let seenStage = null, back = { stage: null, n: 0 };
   const trustedStage = frame => {
     let stage = readStage(frame);
-    if (stage && !plausibleStage(seenStage, stage)) {
+    if (stage && !nextStage(seenStage, stage)) {
       // Lossless frame, two cuts, then a narrow crop: it tells 2 from 5 but reads 3 as 5, so it only counts when plausible.
       const f = parseRaw(adb.raw('exec-out', 'screencap'));
       const narrow = parseStage(ocr(f, [915, 8, 75, 40], ['-c', 'tessedit_char_whitelist=0123456789-'], 140));
       const reads = [readStage(f), readStage(f, 140), narrow].filter(Boolean);
-      stage = reads.find(r => plausibleStage(seenStage, r)) ?? (reads[0] ? repairStage(seenStage, reads[0]) : null);
+      const [first, second] = reads;
+      if (first && first === second && wentTooFar(seenStage, first)) {
+        back = { stage: first, n: back.stage === first ? back.n + 1 : 1 };
+        if (back.n < 3) return null;
+        log({ stageBack: first, was: seenStage });
+        back = { stage: null, n: 0 }; seenStage = first;
+        return first;
+      }
+      // A skipped round counts only when two lossless reads agree on it.
+      const agreed = r => nextStage(seenStage, r) || reads.filter(x => x === r).length >= 2;
+      stage = reads.find(r => plausibleStage(seenStage, r) && agreed(r)) ?? (reads[0] && !plausibleStage(seenStage, reads[0]) ? repairStage(seenStage, reads[0]) : null);
       // Really far ahead (the loop was held up): believe it when both reads agree.
       if (!stage && reads[0] && reads[0] === reads[1] && reads[0] > seenStage) stage = reads[0];
     }
@@ -476,8 +507,8 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
     if (partial) partialSince ??= round; else partialSince = null;
     hidden = benchHidden(bench.size, found) || (partial && round - partialSince < 2);
     if (hidden) return lastUnits.filter(u => u.where === 'board' || bench.has(u.slot));
-    for (const bar of found) {
-      const stars = starsAt(frame, bar);
+    // Highest stars first: when the reading time runs out, a two-star unit must not be the one left unread.
+    for (const { bar, stars } of found.map(bar => ({ bar, stars: starsAt(frame, bar) })).sort((a, b) => b.stars - a.stars)) {
       if (bar[1] >= 840) {
         const slot = Math.round((bar[0] - 600) / 148);
         if (slot < 0 || slot > 8 || nextBench.has(slot)) continue;
@@ -529,7 +560,7 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
       log({ released: u.name, items: u.items, stage });
     }
     // Nameless objects (summons, anvils) are not champions: they take a hex, not a place in the team.
-    const named = units.filter(u => u.name), team = chooseBoard(named, level);
+    const named = units.filter(u => u.name), team = chooseBoard(named, level, stage);
     const out = named.filter(u => u.where === 'board' && !team.includes(u));
     let onBoard = units.filter(u => u.where === 'board');
     const fielded = () => onBoard.filter(u => u.name).length;
@@ -554,7 +585,7 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
       board.push({ name: u.name, items: u.items, at: hex });
       u.at = hex;
     }
-    const best = chooseBoard(after.filter(u => u.name), level);
+    const best = chooseBoard(after.filter(u => u.name), level, stage);
     if (sells && Number(stage[0]) >= 3) for (const u of stranded(after, best)) {
       if (late() || column0.length + returned > 6) break;
       await drag(u.at, SELL); forget(u); taken.delete(u.slot); lent = lent.filter(l => l.name !== u.name);
@@ -616,7 +647,7 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
     if (!tool || column.length > 7) return false;
     // A carry still on the bench cannot use the items yet.
     const ready = units.filter(u => u.where === 'board' || !COMP.carries.includes(u.name));
-    const unit = [...toRelease(ready, lent), ...(Number(stage[0]) >= 3 ? stranded(units, chooseBoard(units.filter(u => u.name), level)) : [])][0];
+    const unit = [...toRelease(ready, lent), ...(Number(stage[0]) >= 3 ? stranded(units, chooseBoard(units.filter(u => u.name), level, stage)) : [])][0];
     if (!unit) return false;
     await drag(RECT.item(column.indexOf(tool)), unit.at);
     await sleep(400);
@@ -648,7 +679,7 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
       }
       const holder = board.find(b => near(b.at, plan.unit.at));
       // Nothing left the column: the unit is full or the drop missed. Skip this unit, try the next one.
-      if (tileCount() >= had && special(plan.item)) { refused.set(plan.item, (refused.get(plan.item) ?? 0) + 1); left.splice(0, left.length, ...kept.map(i => (i === plan.item ? null : i))); continue; }
+      if (tileCount() >= had && plan.parts.length === 1 && special(plan.item)) { refused.set(plan.item, (refused.get(plan.item) ?? 0) + 1); left.splice(0, left.length, ...kept.map(i => (i === plan.item ? null : i))); continue; }
       if (tileCount() >= had) { plan.unit.items = 3; left.splice(0, left.length, ...kept); continue; }
       if (plan.item !== 'Item Chest' && plan.item !== 'Champion Duplicator') {
         plan.unit.items = (plan.unit.items ?? 0) + 1;
@@ -678,7 +709,7 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
     let got = 0;
     const skip = [], same = (a, b) => Math.abs(a[0] - b[0]) < 40 && Math.abs(a[1] - b[1]) < 40;
     for (let n = 0; n < 9 && !outOfTime(); n++) {
-      const orb = allOrbs(capture()).find(o => !skip.some(s => same(s, o)));
+      const f = capture(), orb = orderOrbs(allOrbs(f), findBars(f), o => stubborn.find(m => same(m.at, o))?.tries ?? 0).find(o => !skip.some(s => same(s, o)));
       if (!orb) break;
       let memo = stubborn.find(m => same(m.at, orb)), left = true, used = null;
       for (let a = 0; a < 2 && left && !outOfTime(); a++) {
@@ -709,6 +740,16 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
   // Health only falls, so the last value stands in for an unread one.
   let hp = null;
   const readHp = () => { hp = (f => readHealth(f, (rect, cut) => ocr(f, rect, digits, cut)))(capture()) ?? hp; };
+  // Players are let go in pairs, the healthiest last: keep walking until the round label changes. Twelve seconds of taps were
+  // over before our turn when health was high. The middle and the near edge, so the legend crosses the ring of champions.
+  const carousel = async stage => {
+    const start = Date.now(); let next = null, taps = 0;
+    while (Date.now() - start < 50000) {
+      await tap(taps++ % 2 ? [1170, 520] : [1200, 400], 1200);
+      if (taps % 3 === 0) { const read = readStage(capture()); if (read && read !== stage && nextStage(stage, read)) { next = read; break; } }
+    }
+    log({ stage, carouselTaps: taps, seconds: Math.round((Date.now() - start) / 1000), next });
+  };
   let lastStage = null, round = 0, level = 1, levelRead = false, unknownSince = null, unreadShot = false;
   for (let step = 0; step < maxSteps; step++) {
     let frame = capture();
@@ -729,7 +770,7 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
       const choosing = stage && norm(ocr(frame, RECT.choose)).includes('choose');
       if (stage && stage !== lastStage && !choosing) {
         lastStage = stage;
-        if (isCarousel(stage)) { log({ stage, carousel: true, shot: save(`s${stage}`) }); for (let k = 0; k < 8; k++) await tap([1170, 520], 1500); continue; }
+        if (isCarousel(stage)) { log({ stage, carousel: true, shot: save(`s${stage}`) }); await carousel(stage); continue; }
         state = state ?? 'plan';
       } else if (stage && stage === lastStage && !choosing) {
         // Waiting for the next round: orbs drop when monsters die, so keep looking, in short turns.
@@ -760,6 +801,8 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
         unknownSince = null; lastStage = null; continue;
       }
       unknownSince ??= Date.now();
+      // The label is unreadable but the board is there (our gold is drawn): orbs can still be picked up.
+      if (pvp && seenStage && !isCarousel(seenStage) && Date.now() - unknownSince > 2000 && readGold(frame) != null && allOrbs(frame).length) { const until = Date.now() + 5000, got = await loot(() => Date.now() > until); if (got) log({ after: seenStage, unreadLoot: got }); }
       // Whole rounds (2-7 in six of seven matches) passed here without a trace: keep one frame of what was on screen.
       if (pvp && seenStage && !unreadShot && Date.now() - unknownSince > 6000) { unreadShot = true; log({ unread: true, after: seenStage, shot: save(`unread-after-${seenStage}`) }); }
       // The match loading screen ("96%") can wait minutes for a slow player.
@@ -780,8 +823,11 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
     // Orbs under units are missed: walk a fixed path on PvE rounds, where most drop.
     if (pvp && /^(1-[2-4]|[2-7]-7)$/.test(stage)) { for (const p of [[900, 450], [1400, 450], [1500, 720], [850, 720]]) await tap(p, 700); await tap(LEGEND_PARK, 200); }
     // The latest read wins, also downwards: a single high misread once stopped all XP buying for a match.
-    const now = readLevel(capture(), stage);
-    if (now) { level = now; levelRead = true; }
+    const refreshLevel = async (tries = 1) => {
+      for (let k = 0; k < tries; k++) { if (k) await sleep(400); const now = readLevel(capture(), stage); if (now) { level = now; levelRead = true; return; } }
+    };
+    // Never read yet: the default of 1 would field a single unit, so try harder.
+    await refreshLevel(levelRead ? 2 : 5);
     const spent = () => (Date.now() - started) / 1000, at = {};
     // A pass that runs into the next round eats that round's planning time: look at the label every 1.5 s, twice before believing it.
     let overrun = null, looked = Date.now();
@@ -801,6 +847,7 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
     await arrange(level, stage, late, true);
     // Still no bench at the start of planning: it really is empty (or combat ran on). Look once more, then believe it.
     if (hidden) { await sleep(1500); if (benchHidden(bench.size, findBars(capture()))) bench = new Map(); await arrange(level, stage, late, true); }
+    const fieldedAt = level;
     at.field = Math.round(spent());
     if (!late()) await openAnvils();
     const { made: crafted, items: column } = late() ? { made: [], items: [] } : await craft(stage, late, level);
@@ -879,7 +926,8 @@ export async function play({ adb, capture, input, maxSteps = 400, games = 1, pvp
     if (pvp && !holding) await buyXp(() => levelRead && money >= 54 && spent() < PLAN_SECONDS);
     at.shop = Math.round(spent());
     await closeShop();
-    if (bought.length && !late()) await arrange(level, stage, late);
+    await refreshLevel();
+    if (mustField(bought.length, level, fieldedAt) && !late()) await arrange(level, stage, late);
     const team = boardNames();
     at.done = Math.round(spent());
     // The legend can pick up orbs during combat, so looting goes last.

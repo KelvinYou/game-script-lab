@@ -357,3 +357,64 @@ Read first: Tower of Saviors P1 (touch injection), P22 (screencap is the latency
 - **Symptom (reproduced offline, not seen live):** in the Qiyana and Jax comps a cloak or belt part made them tank items.
 - **Fix:** a list of damage items; an unlisted one goes to a second damage unit, else the carry.
 - **Enforced by:** [test] P50 test in `test/tft-strategy.test.mjs`.
+
+### P51: two of three comps had no second carry (2026-12-26)
+
+- **Symptom (audit, not seen live):** the Qiyana comp never aimed for Evelynn and the Jax comp cannot have Seraphine; with generic shop odds about 70% of matches chose one of the two.
+- **Cause:** Evelynn unlocks with 3 different K/DA or Renegade champions, Seraphine with 4 rerolls before the stage 2 carousel; neither was planned for.
+- **Fix:** Evelynn is a second carry with her own items, and units that count for her unlock get a bonus; Jax counts for 0.75 in the comp choice. The bonus and the 0.75 are our own numbers. Whether the three must be fielded or only owned is not stated by the sources; the bot fields them. Not run live yet.
+- **Enforced by:** [test] P51 tests in `test/tft-strategy.test.mjs`.
+
+### P52: items stayed on units that no longer fight (2026-12-26)
+
+- **Symptom (reproduced offline):** a benched tank with three items, or the old carry after a change of comp, was neither sold nor stripped; Item Removers lay unused all match.
+- **Fix:** an Item Remover takes the items off; without one, a benched holder outside the comp's core is sold from stage 3. Old carries count as stand-ins. Not run live yet; `stripped` and `released` in the log show it.
+- **Enforced by:** [test] P52 tests in `test/tft-strategy.test.mjs`; the drags are [code] `strip` and `arrange`.
+
+### P53: Spatula and Frying Pan were never used (2026-12-26)
+
+- **Symptom:** they lay in the column to the end in several matches.
+- **Fix:** Tactician items first, the comp's own emblem from stage 3, any emblem from stage 5. Not run live yet.
+- **Enforced by:** [test] P53 test in `test/tft-strategy.test.mjs`.
+
+### P54: at 1-4 the stage was read as 1-5, 2-3 and 2-4, and the loop waited for the game to catch up (2026-12-26)
+
+- **Symptom:** two passes up to "2-4" while the screen showed 1-4; no action for more than 30 s.
+- **Cause:** a label up to three rounds ahead was believed at once, and a lower one never.
+- **Fix:** stage 1 has four rounds only; a skipped round needs two equal lossless reads; three equal reads of a slightly earlier stage move the memory back (`stageBack` in the log). The loop was restarted in the same match.
+- **Enforced by:** [test] P54 test in `test/tft-strategy.test.mjs`; the counting is [code] `trustedStage`.
+
+### P55: rules were tuned on single live matches (2026-12-26)
+
+- **Symptom:** about 26 minutes per match and one or two problems found each; the last seven placements were 5.4 on average with a spread of 1.1, so telling two versions one place apart needs about 21 matches each.
+- **Fix:** `node run.mjs teamfight-tactics sim` compares shop and economy rules in thousands of simulated matches in seconds. It has no combat, no positions and no traits: use the phone for those. Confirm a winner on other seeds (`sim 1000 50001`).
+- **Enforced by:** [test] `test/tft-sim.test.mjs`.
+
+### P56: "?" orbs still lay on the board (2026-12-26, seen by the owner)
+
+- **Repeat of P34, P35 and P38.**
+- **Symptom:** a grey orb at (882, 314) from 1-4 to 2-1; the detector finds it on five of the seven saved frames that show it.
+- **Cause (from the code and frames):** blue champions pass for blue orbs and came first; one such spot takes up to 5.4 s and a turn between rounds has 5 s. With the stage unread (P54) nothing was looted at all.
+- **Fix:** untried orbs first, spots on our own units last; loot also while the label is unreadable. An orb behind a health bar is still missed until the bar moves.
+- **Enforced by:** [test] P56 test in `test/tft-strategy.test.mjs`; looting with an unread label is [code] `play()`.
+
+### P57: a level was gained and nobody was fielded (2026-12-26, seen by the owner)
+
+- **Symptom:** the open slot was filled only by the game when the timer ended, with a unit of the game's choice.
+- **Cause:** units were fielded again only after a card was bought: 7 of 34 passes that paid for XP bought none, and 5 of those left a slot open. At a (re)start an unread level counted as 1: 2-1 showed level 3 and one unit was fielded.
+- **Fix:** field again when the level rose; read the level from four cuts, up to five times until the first success, and once more after the shop.
+- **Enforced by:** [test] P57 test in `test/tft-strategy.test.mjs`; the calls are [code] `play()`.
+
+### P58: taps on the carousel stopped after 12 s (2026-12-26, seen by the owner as "items are not picked up")
+
+- **Symptom:** the owner saw items not being taken; no orb or item lay on the board on the live frame at 2-5. That the carousel was meant is our reading.
+- **Cause:** eight taps, then nothing until the next round; players with much health are let go last.
+- **Fix:** tap until the round label changes, at most 50 s. The champion is still not chosen by its item.
+- **Enforced by:** [code] `carousel()` in `play.mjs`; `carouselTaps` in the log shows how long it took.
+
+### P59: two-star units sat on the bench behind one-star comp units (2026-12-26, seen by the owner)
+
+- **Symptom:** at 2-5 two two-star units on the bench, four one-star units on the board. Not a losing-streak plan: the bot has none.
+- **Cause:** the comp bonus (flex +2) put a one-star Olaf (4.0) ahead of a two-star 1-cost (3.8). After a restart some units were also not read in time.
+- **Fix:** a quarter of the bonus in stages 1 and 2, half in stage 3; units with more stars are read first. The shares are our own numbers.
+- **Enforced by:** [test] P59 test in `test/tft-strategy.test.mjs`; reading order is [code] `readUnits`.
